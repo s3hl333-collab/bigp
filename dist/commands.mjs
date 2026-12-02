@@ -6,18 +6,23 @@ const names = new Map([
   ['kapusta', 'cabbage'], ['capusta', 'cabbage'], ['kapoosta', 'cabbage'],
   ['capoosta', 'cabbage'], ['kapousta', 'cabbage'], ['kaposta', 'cabbage'],
   ['ka pusta', 'cabbage'], ['ka poosta', 'cabbage'], ['ka boosta', 'cabbage'], ['ka pasta', 'cabbage'],
-  ['капуста', 'cabbage'], ['капусту', 'cabbage'], ['капусточка', 'cabbage'],
+  ['ka posta', 'cabbage'], ['ka postura', 'cabbage'],
+  ['kapasta', 'cabbage'], ['capasta', 'cabbage'], ['ka boost uh', 'cabbage'],
+  ['cabbage', 'cabbage'], ['капуста', 'cabbage'], ['капусту', 'cabbage'], ['капусточка', 'cabbage'],
 ]);
 
 export function parseCommand(transcript) {
   const words = transcript.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').match(/\p{L}+/gu) ?? [];
+  let heardName = false;
   for (let index = 0; index < words.length; index += 1) {
     const oneWord = names.get(words[index]);
     const splitWord = names.get(words.slice(index, index + 2).join(' '));
     const threeWords = names.get(words.slice(index, index + 3).join(' '));
-    if (oneWord || splitWord || threeWords) return oneWord ?? splitWord ?? threeWords;
+    const command = oneWord ?? splitWord ?? threeWords;
+    if (command === 'cabbage') return command;
+    if (command === 'silence') heardName = true;
   }
-  return null;
+  return heardName ? 'silence' : null;
 }
 
 export function commandFromResults(event) {

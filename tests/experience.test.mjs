@@ -59,7 +59,7 @@ test('matches normalized English and Ukrainian transcripts and likely alternativ
   for (const phrase of ['Petryk!', 'Hey Petrick', 'Pet Rick', 'Петрику']) assert.equal(parseCommand(phrase), 'silence');
   for (const phrase of ['Kapusta!', 'a Capoosta, please', 'каПуста!', 'Ka pusta']) assert.equal(parseCommand(phrase), 'cabbage');
   assert.equal(parseCommand('Please go to the post office'), null);
-  assert.equal(parseCommand('Petryk kapusta'), 'silence');
+  assert.equal(parseCommand('Petryk kapusta'), 'cabbage');
   assert.equal(commandFromResults({ resultIndex: 1, results: [
     result(true, 'Petryk'), result(false, 'Petryk'), result(true, 'ka posture', 'kapusta'),
   ] }), 'cabbage');
@@ -89,6 +89,28 @@ test('listens continuously, restarts a dropped session, and tears down once togg
   clock.advance(2000);
   assert.equal(instances.length, 2);
   assert.equal(voice.status, 'off');
+});
+
+test('switches recognition language while voice is on', () => {
+  const { voice, instances, commands } = fixture();
+  voice.toggle();
+  voice.setLanguage('uk-UA');
+  assert.equal(instances[0].aborted, true);
+  assert.equal(instances[1].lang, 'uk-UA');
+  instances[1].onresult({ resultIndex: 0, results: [result(true, 'Петрику, капуста!')] });
+  assert.deepEqual(commands, ['cabbage']);
+});
+
+test('serves a spoken snack after the shush animation', () => {
+  const clock = fakeClock();
+  const pet = new PetActions({ onPose() {}, onSound() {}, stopSounds() {}, clock });
+  pet.hear('silence');
+  pet.hear('cabbage');
+  assert.equal(pet.pose, 'silence');
+  clock.advance(2260);
+  assert.equal(pet.pose, 'cabbage');
+  clock.advance(4800);
+  assert.equal(pet.pose, 'idle');
 });
 
 test('handles permission denial, unsupported browsers and insecure hosts', () => {

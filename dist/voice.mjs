@@ -3,7 +3,7 @@ import { commandFromResults } from './commands.mjs';
 const blocked = new Set(['not-allowed', 'service-not-allowed']);
 const unavailable = new Set(['audio-capture', 'language-not-supported']);
 const permissionErrors = new Set(['NotAllowedError', 'PermissionDeniedError', 'SecurityError']);
-const language = 'en-US';
+const defaultLanguage = 'en-US';
 
 export class VoiceControl {
   enabled = false;
@@ -17,6 +17,7 @@ export class VoiceControl {
   #requestId = 0;
   #hasPermission = false;
   #localAvailable = false;
+  #language = defaultLanguage;
 
   constructor({ Recognition, requestMicrophone, onStatus, onCommand, secure = true, clock = globalThis }) {
     this.Recognition = secure ? Recognition : null;
@@ -27,7 +28,7 @@ export class VoiceControl {
 
     if (!this.Recognition) this.status = 'unsupported';
     else if (typeof this.Recognition.available === 'function') {
-      this.Recognition.available({ langs: [language], processLocally: true })
+      this.Recognition.available({ langs: [defaultLanguage], processLocally: true })
         .then(availability => { this.#localAvailable = availability === 'available'; })
         .catch(() => {});
     }
@@ -44,6 +45,16 @@ export class VoiceControl {
     this.#earlyEnds = 0;
     if (this.#paused) this.#setStatus('paused');
     else this.#ensurePermission();
+  }
+
+  setLanguage(language) {
+    if (language === this.#language) return;
+    this.#language = language;
+    if (!this.enabled || this.#paused) return;
+    this.#release();
+    this.#networkFailures = 0;
+    this.#earlyEnds = 0;
+    this.#ensurePermission();
   }
 
   setPaused(paused) {
@@ -127,11 +138,11 @@ export class VoiceControl {
     try {
       const engine = new this.Recognition();
       this.#engine = engine;
-      engine.lang = language;
+      engine.lang = this.#language;
       engine.continuous = true;
       engine.interimResults = false;
       engine.maxAlternatives = 3;
-      if (this.#localAvailable && 'processLocally' in engine) engine.processLocally = true;
+      if (this.#language === defaultLanguage && this.#localAvailable && 'processLocally' in engine) engine.processLocally = true;
 
       let capturing = false;
       const hasAudioEvent = 'onaudiostart' in engine;

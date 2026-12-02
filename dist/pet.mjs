@@ -17,12 +17,21 @@ export const poses = Object.freeze({
 export class PetActions {
   pose = 'idle';
   #timers = [];
+  #snackPending = false;
 
   constructor({ onPose, onSound, stopSounds, clock = globalThis }) {
     this.onPose = onPose;
     this.onSound = onSound;
     this.stopSounds = stopSounds;
     this.clock = clock;
+  }
+
+  hear(command) {
+    if (command === 'cabbage' && this.pose === 'silence') {
+      this.#snackPending = true;
+      return;
+    }
+    this.play(command);
   }
 
   play(command) {
@@ -36,11 +45,16 @@ export class PetActions {
       if (delay === 0) this.onSound(sound);
       else this.#timers.push(this.clock.setTimeout(() => this.onSound(sound), delay));
     }
-    this.#timers.push(this.clock.setTimeout(() => this.reset(), action.duration));
+    this.#timers.push(this.clock.setTimeout(() => {
+      const snackPending = this.#snackPending;
+      this.reset();
+      if (snackPending) this.play('cabbage');
+    }, action.duration));
     return true;
   }
 
   reset() {
+    this.#snackPending = false;
     for (const timer of this.#timers) this.clock.clearTimeout(timer);
     this.#timers = [];
     this.stopSounds();

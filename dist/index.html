@@ -76,9 +76,15 @@
         <button id="voice-toggle" class="mic-button" type="button" aria-label="Enable voice control" aria-pressed="false" aria-describedby="voice-hint">
           <svg aria-hidden="true"><use href="#mic"/></svg><span class="mic-dot" aria-hidden="true"></span>
         </button>
-        <div class="voice-copy" role="status" aria-atomic="true">
-          <div id="voice-title">Voice is off</div>
-          <div id="voice-hint">Turn on the mic and say “Petryk” or “Kapusta”.</div>
+        <div class="voice-copy">
+          <div role="status" aria-atomic="true">
+            <div id="voice-title">Voice is off</div>
+            <div id="voice-hint">Turn on the mic and say “Petryk” or “Kapusta”.</div>
+          </div>
+          <select id="voice-language" aria-label="Voice recognition language">
+            <option value="en-US">English</option>
+            <option value="uk-UA" lang="uk">Українська</option>
+          </select>
         </div>
       </div>
       <div class="manual" aria-label="Manual commands">
