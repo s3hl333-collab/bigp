@@ -31,17 +31,20 @@ export function parseCommand(transcript) {
   return heardName ? 'silence' : null;
 }
 
-export function commandFromResults(event, handled = new Set()) {
+// Some engines emit the distinctive stem one update before the last vowel.
+const snackStem = /(?:^|\s)(?:[kc]apust?|[kc]apoost|капуст)[.!?,]?$/iu;
+
+export function commandFromResult(result) {
+  const best = result[0]?.transcript ?? '';
+  if (!result.isFinal) {
+    if (snackStem.test(best.trim())) return 'cabbage';
+    return parseCommand(best);
+  }
   let heardName = false;
-  for (let index = event.resultIndex; index < event.results.length; index += 1) {
-    const result = event.results[index];
-    if (!result.isFinal || handled.has(index)) continue;
-    for (let option = 0; option < Math.min(result.length, 3); option += 1) {
-      const command = parseCommand(result[option].transcript);
-      if (command === 'cabbage') return command;
-      if (command === 'silence') heardName = true;
-    }
+  for (let option = 0; option < Math.min(result.length, 3); option += 1) {
+    const command = parseCommand(result[option].transcript);
+    if (command === 'cabbage') return command;
+    if (command === 'silence') heardName = true;
   }
   return heardName ? 'silence' : null;
 }
-

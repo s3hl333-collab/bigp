@@ -1,4 +1,4 @@
-import { commandFromResults, parseCommand } from './commands.mjs';
+import { commandFromResult } from './commands.mjs';
 
 const blocked = new Set(['not-allowed', 'service-not-allowed']);
 const unavailable = new Set(['audio-capture', 'language-not-supported']);
@@ -109,7 +109,7 @@ export class VoiceControl {
       if (this.#localAvailable && 'processLocally' in engine) engine.processLocally = true;
 
       let capturing = false;
-      const earlySnacks = new Set();
+      const earlyCommands = new Map();
       const hasAudioEvent = 'onaudiostart' in engine;
       const listening = () => {
         if (this.#engine !== engine || capturing) return;
@@ -124,24 +124,25 @@ export class VoiceControl {
         if (this.#engine !== engine) return;
         listening();
         this.#networkFailures = 0;
-        const finalCommand = commandFromResults(event, earlySnacks);
         let finalReceived = false;
-        let snackHeard = finalCommand === 'cabbage';
+        let command = null;
         for (let index = event.resultIndex; index < event.results.length; index += 1) {
           const result = event.results[index];
+          const previous = earlyCommands.get(index);
+          const heard = commandFromResult(result);
           if (result.isFinal) {
-            if (!earlySnacks.delete(index)) finalReceived = true;
-          } else if (!earlySnacks.has(index) && parseCommand(result[0]?.transcript ?? '') === 'cabbage') {
-            earlySnacks.add(index);
-            snackHeard = true;
+            earlyCommands.delete(index);
+            if (!previous) finalReceived = true;
           }
+          // A name can grow into “Petryk, Kapusta”. Keep the snack when it arrives.
+          if (!heard || heard === previous || previous === 'cabbage') continue;
+          if (!result.isFinal) earlyCommands.set(index, heard);
+          if (!command || heard === 'cabbage') command = heard;
         }
-        // A recognizer can retract the last interim result without finalizing it.
-        for (const index of earlySnacks) {
-          if (index >= event.results.length) earlySnacks.delete(index);
+        for (const index of earlyCommands.keys()) {
+          if (index >= event.results.length) earlyCommands.delete(index);
         }
 
-        const command = snackHeard ? 'cabbage' : finalCommand;
         if (command) {
           this.#setStatus('listening');
           this.onCommand(command);
@@ -172,7 +173,8 @@ export class VoiceControl {
           this.stop('stalled');
           return;
         }
-        this.#retry(this.#networkFailures ? 800 * this.#networkFailures : 360);
+        const retryDelay = capturing ? 80 : 360;
+        this.#retry(this.#networkFailures ? 800 * this.#networkFailures : retryDelay);
       };
       this.#deadline = this.clock.setTimeout(() => this.stop('stalled'), 20000);
       engine.start();

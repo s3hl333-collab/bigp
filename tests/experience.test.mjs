@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseCommand, commandFromResults } from '../dist/commands.mjs';
+import { parseCommand, commandFromResult } from '../dist/commands.mjs';
 import { PetActions } from '../dist/pet.mjs';
 import { Soundscape } from '../dist/sound.mjs';
 import { VoiceControl } from '../dist/voice.mjs';
@@ -59,13 +59,26 @@ test('matches normalized English and Ukrainian transcripts and likely alternativ
   for (const phrase of ['Petryk!', 'Patrick', 'Hey Petrick', 'Pet Rick', 'Pat Rick', 'Patryk', 'Patterick', 'Петрику']) assert.equal(parseCommand(phrase), 'silence');
   for (const phrase of ['Kapusta!', 'a Capoosta, please', 'каПуста!', 'Ka pusta', 'cabbage']) assert.equal(parseCommand(phrase), 'cabbage');
   assert.equal(parseCommand('Please go to the post office'), null);
-  assert.equal(commandFromResults({ resultIndex: 0, results: [
-    result(true, 'Patrick'), result(true, 'Kapusta'),
-  ] }), 'cabbage');
   assert.equal(parseCommand('Petryk kapusta'), 'cabbage');
-  assert.equal(commandFromResults({ resultIndex: 1, results: [
-    result(true, 'Petryk'), result(false, 'Petryk'), result(true, 'ka posture', 'kapusta'),
-  ] }), 'cabbage');
+  assert.equal(commandFromResult(result(true, 'Patrick', 'Kapusta')), 'cabbage');
+  assert.equal(commandFromResult(result(true, 'ka posture', 'kapusta')), 'cabbage');
+});
+
+test('reacts before finalization and handles a snack request after an early name', () => {
+  const { voice, instances, commands, clock } = fixture();
+  voice.toggle();
+  const emit = (final, ...words) => instances[0].onresult({ resultIndex: 0, results: [result(final, ...words)] });
+  emit(false, 'pet', 'Petryk');
+  assert.deepEqual(commands, []);
+  emit(false, 'Petryk');
+  assert.deepEqual(commands, ['silence']);
+  clock.advance(3000);
+  emit(false, 'Petryk');
+  emit(false, 'Petryk kapust');
+  assert.deepEqual(commands, ['silence', 'cabbage']);
+  clock.advance(5000);
+  emit(true, 'Petryk Kapusta');
+  assert.deepEqual(commands, ['silence', 'cabbage']);
 });
 
 test('listens continuously, restarts a dropped session, and tears down once toggled off', () => {
@@ -85,7 +98,7 @@ test('listens continuously, restarts a dropped session, and tears down once togg
   first.onend();
   assert.equal(first.onresult, null);
   assert.equal(clock.tasks.size, 1);
-  clock.advance(360);
+  clock.advance(80);
   const second = instances[1];
   const stale = second.onresult;
   voice.toggle();
