@@ -273,3 +273,41 @@ test('reuses one audio context, cleans up nodes, and discards pending playback w
   assert.equal(gains[0].disconnected, true);
   assert.equal(signal.aborted, true);
 });
+
+test('recognizes Kapusta across syllable splits and lower-ranked final transcripts', () => {
+  for (const phrase of ['kuh poo stuh', 'cah booster', 'ka pooh sta', 'Капуста']) {
+    assert.equal(commandFromResult(result(false, phrase)), 'cabbage', phrase);
+  }
+  assert.equal(commandFromResult(result(true, 'other', 'filler', 'unrelated', 'Kapusta')), 'cabbage');
+  for (const phrase of ['pasta', 'booster', 'can you post a letter']) {
+    assert.equal(parseCommand(phrase), null, phrase);
+  }
+});
+
+test('learns a missed transcript only after confirmation and uses it on the next visit', () => {
+  const { voice, instances, commands } = fixture();
+  voice.toggle();
+  instances[0].onresult({ resultIndex: 0, results: [result(true, 'Car poster')] });
+  assert.deepEqual(commands, []);
+  assert.equal(voice.unmatchedPhrase, 'Car poster');
+  const learnedSnack = voice.teachKapusta();
+  assert.equal(learnedSnack, 'car poster');
+  assert.equal(voice.unmatchedPhrase, '');
+  assert.equal(commands.at(-1), 'cabbage');
+  const next = fixture({ learnedSnack });
+  next.voice.toggle();
+  next.instances[0].onresult({ resultIndex: 0, results: [result(false, 'CAR POSTER!')] });
+  assert.deepEqual(next.commands, ['cabbage']);
+  next.instances[0].onresult({ resultIndex: 0, results: [result(true, 'car poster')] });
+  assert.deepEqual(next.commands, ['cabbage']);
+});
+
+test('retries speech without hints when the browser service rejects them', () => {
+  const { voice, instances, clock } = fixture();
+  voice.toggle();
+  instances[0].onerror({ error: 'phrases-not-supported' });
+  clock.advance(0);
+  assert.equal(instances.length, 2);
+  assert.ok(instances[0].aborted);
+  assert.equal(voice.status, 'listening');
+});

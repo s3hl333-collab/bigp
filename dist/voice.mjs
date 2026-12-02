@@ -1,4 +1,4 @@
-import { commandFromResult } from './commands.mjs';
+import { commandFromResult, normalizePhrase } from './commands.mjs';
 
 const blocked = new Set(['not-allowed', 'service-not-allowed']);
 const unavailable = new Set(['audio-capture', 'language-not-supported']);
@@ -15,11 +15,14 @@ export class VoiceControl {
   #networkFailures = 0;
   #earlyEnds = 0;
   #localAvailable = false;
+  #useHints = true;
+  unmatchedPhrase = '';
 
-  constructor({ Recognition, onStatus, onCommand, secure = true, clock = globalThis }) {
+  constructor({ Recognition, onStatus, onCommand, learnedSnack = '', secure = true, clock = globalThis }) {
     this.Recognition = secure ? Recognition : null;
     this.onStatus = onStatus;
     this.onCommand = onCommand;
+    this.learnedSnack = normalizePhrase(learnedSnack);
     this.clock = clock;
 
     if (!this.Recognition) this.status = 'unsupported';
@@ -55,7 +58,17 @@ export class VoiceControl {
     }
   }
 
+  teachKapusta() {
+    if (!this.enabled || !this.unmatchedPhrase) return '';
+    this.learnedSnack = normalizePhrase(this.unmatchedPhrase);
+    this.unmatchedPhrase = '';
+    this.#setStatus('listening');
+    this.onCommand('cabbage');
+    return this.learnedSnack;
+  }
+
   stop(status = 'off') {
+    this.unmatchedPhrase = '';
     this.enabled = false;
     this.#release();
     this.#setStatus(this.Recognition ? status : 'unsupported');
@@ -105,7 +118,14 @@ export class VoiceControl {
       engine.lang = defaultLanguage;
       engine.continuous = true;
       engine.interimResults = true;
-      engine.maxAlternatives = 3;
+      engine.maxAlternatives = 5;
+      if (this.#useHints && 'phrases' in engine && typeof globalThis.SpeechRecognitionPhrase === 'function') {
+        try {
+          engine.phrases = [new globalThis.SpeechRecognitionPhrase('Kapusta', 8)];
+        } catch {
+          this.#useHints = false;
+        }
+      }
       if (this.#localAvailable && 'processLocally' in engine) engine.processLocally = true;
 
       let capturing = false;
@@ -125,14 +145,18 @@ export class VoiceControl {
         listening();
         this.#networkFailures = 0;
         let finalReceived = false;
+        let lastTranscript = '';
         let command = null;
         for (let index = event.resultIndex; index < event.results.length; index += 1) {
           const result = event.results[index];
           const previous = earlyCommands.get(index);
-          const heard = commandFromResult(result);
+          const heard = commandFromResult(result, this.learnedSnack);
           if (result.isFinal) {
             earlyCommands.delete(index);
-            if (!previous) finalReceived = true;
+            if (!previous) {
+              finalReceived = true;
+              lastTranscript = result[0]?.transcript.trim() ?? '';
+            }
           }
           // A name can grow into “Petryk, Kapusta”. Keep the snack when it arrives.
           if (!heard || heard === previous || previous === 'cabbage') continue;
@@ -144,15 +168,21 @@ export class VoiceControl {
         }
 
         if (command) {
+          this.unmatchedPhrase = '';
           this.#setStatus('listening');
           this.onCommand(command);
         } else if (finalReceived) {
+          this.unmatchedPhrase = lastTranscript.length <= 64 && normalizePhrase(lastTranscript) ? lastTranscript : '';
           this.#setStatus('unmatched');
         }
       };
       engine.onerror = ({ error }) => {
         if (this.#engine !== engine) return;
-        if (error === 'not-allowed') this.stop('blocked');
+        if (error === 'phrases-not-supported' && this.#useHints) {
+          this.#useHints = false;
+          this.#release();
+          this.#retry(0);
+        } else if (error === 'not-allowed') this.stop('blocked');
         else if ((error === 'service-not-allowed' || error === 'language-not-supported') && engine.processLocally) {
           this.#localAvailable = false;
           this.#release();

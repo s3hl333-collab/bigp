@@ -15,8 +15,15 @@ const names = new Map([
 // Keep phonetic matching confined to whole tokens with the name's consonant sounds.
 const nameSound = /^p[aeiou]+t+[aeiou]*r[aeiouy]+(?:ck|k|c|q)$/;
 
+// The English recognizer may split the stressed vowel and the final syllable.
+const snackSound = /^[kc](?:ah?|uh?|o)[pb](?:ooh?|ou|uh?|o|a)st(?:ah?|uh?|er)$/;
+
+export function normalizePhrase(text) {
+  return (text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').match(/\p{L}+/gu) ?? []).join(' ');
+}
+
 export function parseCommand(transcript) {
-  const words = transcript.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').match(/\p{L}+/gu) ?? [];
+  const words = normalizePhrase(transcript).split(' ');
   let heardName = false;
   for (let index = 0; index < words.length; index += 1) {
     const oneWord = names.get(words[index]);
@@ -24,6 +31,9 @@ export function parseCommand(transcript) {
     const threeWords = names.get(words.slice(index, index + 3).join(' '));
     const command = oneWord ?? splitWord ?? threeWords;
     if (command === 'cabbage') return command;
+    for (let length = 1; length <= Math.min(3, words.length - index); length += 1) {
+      if (snackSound.test(words.slice(index, index + length).join(''))) return 'cabbage';
+    }
     const soundsLikeName = nameSound.test(words[index])
       || nameSound.test(words.slice(index, index + 2).join(''));
     if (command === 'silence' || soundsLikeName) heardName = true;
@@ -34,14 +44,15 @@ export function parseCommand(transcript) {
 // Some engines emit the distinctive stem one update before the last vowel.
 const snackStem = /(?:^|\s)(?:[kc]apust?|[kc]apoost|капуст)[.!?,]?$/iu;
 
-export function commandFromResult(result) {
+export function commandFromResult(result, learnedSnack = '') {
   const best = result[0]?.transcript ?? '';
+  if (learnedSnack && normalizePhrase(best) === learnedSnack) return 'cabbage';
   if (!result.isFinal) {
     if (snackStem.test(best.trim())) return 'cabbage';
     return parseCommand(best);
   }
   let heardName = false;
-  for (let option = 0; option < Math.min(result.length, 3); option += 1) {
+  for (let option = 0; option < result.length; option += 1) {
     const command = parseCommand(result[option].transcript);
     if (command === 'cabbage') return command;
     if (command === 'silence') heardName = true;

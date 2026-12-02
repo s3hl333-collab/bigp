@@ -178,6 +178,11 @@ h1 span { color: #718850; }
 #voice-title { color: #343729; font-size: .91rem; font-weight: 750; line-height: 1.25; }
 #voice-hint { margin-top: 3px; color: var(--muted); font-size: .82rem; line-height: 1.36; }
 #voice-tab-link { color: #3c583a; font-size: .875rem; }
+#teach-snack {
+  margin-top: 4px; padding: 3px 0; border: 0; color: var(--moss); background: transparent;
+  font-size: .875rem; font-weight: 600; text-align: left; text-decoration: underline;
+  overflow-wrap: anywhere;
+}
 .manual { display: flex; gap: 8px; align-items: center; }
 .action {
   display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 46px; padding: 0 17px;

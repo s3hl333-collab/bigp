@@ -7,6 +7,7 @@ const label = document.querySelector('#pose-label');
 const voiceButton = document.querySelector('#voice-toggle');
 const voiceTabLink = document.querySelector('#voice-tab-link');
 voiceTabLink.hidden = window.self === window.top;
+const teachSnack = document.querySelector('#teach-snack');
 const voiceTitle = document.querySelector('#voice-title');
 const voiceHint = document.querySelector('#voice-hint');
 const soundButton = document.querySelector('#sound-toggle');
@@ -27,6 +28,9 @@ const voiceCopy = {
 
 function renderVoice(status, enabled) {
   const [title, hint] = voiceCopy[status];
+  const missed = enabled && status !== 'paused' ? voice.unmatchedPhrase : '';
+  teachSnack.hidden = !missed;
+  teachSnack.textContent = missed ? 'Use “' + missed + '” for Kapusta' : '';
   voiceTitle.textContent = title;
   voiceHint.textContent = hint;
   voiceButton.disabled = status === 'unsupported';
@@ -70,10 +74,21 @@ const pet = new PetActions({
 });
 
 const voice = new VoiceControl({
+  learnedSnack: (() => {
+    try { return localStorage.getItem('big-p-kapusta') ?? ''; }
+    catch { return ''; }
+  })(),
   Recognition: window.SpeechRecognition ?? window.webkitSpeechRecognition,
   secure: window.isSecureContext,
   onStatus: renderVoice,
   onCommand: command => pet.hear(command),
+});
+
+teachSnack.addEventListener('click', () => {
+  sound.unlock();
+  const phrase = voice.teachKapusta();
+  if (!phrase) return;
+  try { localStorage.setItem('big-p-kapusta', phrase); } catch { /* Remember for this visit. */ }
 });
 
 voiceButton.addEventListener('click', () => {
