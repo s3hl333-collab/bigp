@@ -1,5 +1,6 @@
 import { PetActions, poses } from './pet.mjs';
 import { Soundscape } from './sound.mjs';
+import { LocalVoiceRecognition, localVoiceAvailable } from './local-voice.mjs';
 import { VoiceControl } from './voice.mjs';
 
 const scene = document.querySelector('#scene');
@@ -17,7 +18,7 @@ const voiceCopy = {
   off: ['Voice is off', 'Turn on the mic and say “Petryk” or “Kapusta”.'],
   starting: ['Starting voice…', 'Allow the microphone if your browser asks.'],
   stalled: ['Speech service unavailable', 'Try Big P in Chrome or Safari. You can still use the buttons.'],
-  listening: ['Listening', 'Say “Petryk” or “Kapusta”.'],
+  listening: ['Listening', 'Say “Petryk”, “Kapusta”, or “cabbage”.'],
   unmatched: ['Listening', 'Try saying “Petryk” or “Kapusta” again.'],
   paused: ['Voice paused', 'Listening resumes when you return.'],
   blocked: ['Microphone blocked', 'Allow the mic in browser settings, or use the buttons.'],
@@ -73,12 +74,14 @@ const pet = new PetActions({
   stopSounds: () => sound.stop(),
 });
 
+const browserSpeech = window.SpeechRecognition ?? window.webkitSpeechRecognition;
 const voice = new VoiceControl({
   learnedSnack: (() => {
     try { return localStorage.getItem('big-p-kapusta') ?? ''; }
     catch { return ''; }
   })(),
-  Recognition: window.SpeechRecognition ?? window.webkitSpeechRecognition,
+  Recognition: localVoiceAvailable ? LocalVoiceRecognition : browserSpeech,
+  fallbackRecognition: localVoiceAvailable ? browserSpeech : undefined,
   secure: window.isSecureContext,
   onStatus: renderVoice,
   onCommand: command => pet.hear(command),

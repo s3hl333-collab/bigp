@@ -15,11 +15,12 @@ export class VoiceControl {
   #networkFailures = 0;
   #earlyEnds = 0;
   #localAvailable = false;
-  #useHints = true;
+
   unmatchedPhrase = '';
 
-  constructor({ Recognition, onStatus, onCommand, learnedSnack = '', secure = true, clock = globalThis }) {
+  constructor({ Recognition, fallbackRecognition, onStatus, onCommand, learnedSnack = '', secure = true, clock = globalThis }) {
     this.Recognition = secure ? Recognition : null;
+    this.fallbackRecognition = secure ? fallbackRecognition : null;
     this.onStatus = onStatus;
     this.onCommand = onCommand;
     this.learnedSnack = normalizePhrase(learnedSnack);
@@ -108,6 +109,17 @@ export class VoiceControl {
     }, delay);
   }
 
+  #tryBrowserSpeech(status = 'unavailable') {
+    if (!this.fallbackRecognition) {
+      this.stop(status);
+      return;
+    }
+    this.#release();
+    this.Recognition = this.fallbackRecognition;
+    this.fallbackRecognition = null;
+    this.#retry(0);
+  }
+
   #start() {
     if (!this.enabled || this.#paused || this.#engine) return;
     this.#setStatus('starting');
@@ -119,13 +131,6 @@ export class VoiceControl {
       engine.continuous = true;
       engine.interimResults = true;
       engine.maxAlternatives = 5;
-      if (this.#useHints && 'phrases' in engine && typeof globalThis.SpeechRecognitionPhrase === 'function') {
-        try {
-          engine.phrases = [new globalThis.SpeechRecognitionPhrase('Kapusta', 8)];
-        } catch {
-          this.#useHints = false;
-        }
-      }
       if (this.#localAvailable && 'processLocally' in engine) engine.processLocally = true;
 
       let capturing = false;
@@ -178,11 +183,8 @@ export class VoiceControl {
       };
       engine.onerror = ({ error }) => {
         if (this.#engine !== engine) return;
-        if (error === 'phrases-not-supported' && this.#useHints) {
-          this.#useHints = false;
-          this.#release();
-          this.#retry(0);
-        } else if (error === 'not-allowed') this.stop('blocked');
+        if (error === 'local-engine') this.#tryBrowserSpeech();
+        else if (error === 'not-allowed') this.stop('blocked');
         else if ((error === 'service-not-allowed' || error === 'language-not-supported') && engine.processLocally) {
           this.#localAvailable = false;
           this.#release();
@@ -206,7 +208,7 @@ export class VoiceControl {
         const retryDelay = capturing ? 80 : 360;
         this.#retry(this.#networkFailures ? 800 * this.#networkFailures : retryDelay);
       };
-      this.#deadline = this.clock.setTimeout(() => this.stop('stalled'), 20000);
+      this.#deadline = this.clock.setTimeout(() => this.#tryBrowserSpeech('stalled'), 20000);
       engine.start();
     } catch (error) {
       this.stop(permissionErrors.has(error.name) ? 'blocked' : 'unavailable');

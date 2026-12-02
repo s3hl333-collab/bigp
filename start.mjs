@@ -15,6 +15,9 @@ const types = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.wav': 'audio/wav',
+  '.wasm': 'application/wasm',
+  '.bin': 'application/octet-stream',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 createServer(async (request, response) => {

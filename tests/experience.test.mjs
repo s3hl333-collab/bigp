@@ -302,12 +302,17 @@ test('learns a missed transcript only after confirmation and uses it on the next
   assert.deepEqual(next.commands, ['cabbage']);
 });
 
-test('retries speech without hints when the browser service rejects them', () => {
-  const { voice, instances, clock } = fixture();
+test('falls back to browser speech when the local recognizer cannot start', () => {
+  const { voice, instances, clock, commands } = fixture({
+    fallbackRecognition: class {
+      start() { this.onstart(); }
+      abort() {}
+    },
+  });
   voice.toggle();
-  instances[0].onerror({ error: 'phrases-not-supported' });
-  clock.advance(0);
-  assert.equal(instances.length, 2);
+  instances[0].onerror({ error: 'local-engine' });
   assert.ok(instances[0].aborted);
+  clock.advance(0);
   assert.equal(voice.status, 'listening');
+  assert.deepEqual(commands, []);
 });
