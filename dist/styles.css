@@ -177,12 +177,6 @@ h1 span { color: #718850; }
 .mic-button[data-status="listening"] .mic-dot { display: block; box-shadow: 0 0 0 2px #e7f9bf22; }
 #voice-title { color: #343729; font-size: .91rem; font-weight: 750; line-height: 1.25; }
 #voice-hint { margin-top: 3px; color: var(--muted); font-size: .82rem; line-height: 1.36; }
-#voice-language {
-  appearance: none; margin-top: 6px; padding: 4px 24px 4px 8px; border: 1px solid #ded9c7;
-  border-radius: 8px; font: inherit; font-size: .875rem; color: #343729;
-  background: linear-gradient(45deg, transparent 50%, #58604b 50%) right 11px center / 5px 5px no-repeat,
-    linear-gradient(135deg, #58604b 50%, transparent 50%) right 6px center / 5px 5px no-repeat #fdfaf1;
-}
 .manual { display: flex; gap: 8px; align-items: center; }
 .action {
   display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 46px; padding: 0 17px;

@@ -11,6 +11,9 @@ const names = new Map([
   ['cabbage', 'cabbage'], ['капуста', 'cabbage'], ['капусту', 'cabbage'], ['капусточка', 'cabbage'],
 ]);
 
+// Keep phonetic matching confined to whole tokens with the name's consonant sounds.
+const nameSound = /^p[aeiou]+t+[aeiou]*r[aeiouy]+(?:ck|k|c|q)$/;
+
 export function parseCommand(transcript) {
   const words = transcript.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').match(/\p{L}+/gu) ?? [];
   let heardName = false;
@@ -20,20 +23,27 @@ export function parseCommand(transcript) {
     const threeWords = names.get(words.slice(index, index + 3).join(' '));
     const command = oneWord ?? splitWord ?? threeWords;
     if (command === 'cabbage') return command;
-    if (command === 'silence') heardName = true;
+    const soundsLikeName = nameSound.test(words[index])
+      || nameSound.test(words.slice(index, index + 2).join(''));
+    if (command === 'silence' || soundsLikeName) heardName = true;
   }
   return heardName ? 'silence' : null;
 }
 
 export function commandFromResults(event) {
+  let heardName = false;
   for (let index = event.resultIndex; index < event.results.length; index += 1) {
     const result = event.results[index];
     if (!result.isFinal) continue;
     for (let option = 0; option < Math.min(result.length, 3); option += 1) {
       const command = parseCommand(result[option].transcript);
-      if (command) return command;
+      if (command === 'cabbage') return command;
+      if (command === 'silence') {
+        heardName = true;
+        break;
+      }
     }
   }
-  return null;
+  return heardName ? 'silence' : null;
 }
 

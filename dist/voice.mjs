@@ -17,7 +17,6 @@ export class VoiceControl {
   #requestId = 0;
   #hasPermission = false;
   #localAvailable = false;
-  #language = defaultLanguage;
 
   constructor({ Recognition, requestMicrophone, onStatus, onCommand, secure = true, clock = globalThis }) {
     this.Recognition = secure ? Recognition : null;
@@ -45,16 +44,6 @@ export class VoiceControl {
     this.#earlyEnds = 0;
     if (this.#paused) this.#setStatus('paused');
     else this.#ensurePermission();
-  }
-
-  setLanguage(language) {
-    if (language === this.#language) return;
-    this.#language = language;
-    if (!this.enabled || this.#paused) return;
-    this.#release();
-    this.#networkFailures = 0;
-    this.#earlyEnds = 0;
-    this.#ensurePermission();
   }
 
   setPaused(paused) {
@@ -138,11 +127,11 @@ export class VoiceControl {
     try {
       const engine = new this.Recognition();
       this.#engine = engine;
-      engine.lang = this.#language;
+      engine.lang = defaultLanguage;
       engine.continuous = true;
       engine.interimResults = false;
       engine.maxAlternatives = 3;
-      if (this.#language === defaultLanguage && this.#localAvailable && 'processLocally' in engine) engine.processLocally = true;
+      if (this.#localAvailable && 'processLocally' in engine) engine.processLocally = true;
 
       let capturing = false;
       const hasAudioEvent = 'onaudiostart' in engine;

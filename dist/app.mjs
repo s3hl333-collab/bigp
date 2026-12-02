@@ -5,7 +5,6 @@ import { VoiceControl } from './voice.mjs';
 const scene = document.querySelector('#scene');
 const label = document.querySelector('#pose-label');
 const voiceButton = document.querySelector('#voice-toggle');
-const voiceLanguage = document.querySelector('#voice-language');
 const voiceTitle = document.querySelector('#voice-title');
 const voiceHint = document.querySelector('#voice-hint');
 const soundButton = document.querySelector('#sound-toggle');
@@ -30,7 +29,6 @@ function renderVoice(status, enabled) {
   voiceTitle.textContent = title;
   voiceHint.textContent = hint;
   voiceButton.disabled = status === 'unsupported';
-  voiceLanguage.disabled = voiceButton.disabled;
   voiceButton.dataset.status = status;
   voiceButton.setAttribute('aria-pressed', String(enabled));
   voiceButton.setAttribute('aria-label', enabled ? 'Turn off voice control' : 'Turn on voice control');
@@ -79,9 +77,6 @@ const voice = new VoiceControl({
   onStatus: renderVoice,
   onCommand: command => pet.hear(command),
 });
-
-voice.setLanguage(voiceLanguage.value);
-voiceLanguage.addEventListener('change', () => voice.setLanguage(voiceLanguage.value));
 
 voiceButton.addEventListener('click', () => {
   sound.unlock();
