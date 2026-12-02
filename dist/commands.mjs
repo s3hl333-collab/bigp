@@ -8,7 +8,8 @@ const names = new Map([
   ['ka pusta', 'cabbage'], ['ka poosta', 'cabbage'], ['ka boosta', 'cabbage'], ['ka pasta', 'cabbage'],
   ['ka posta', 'cabbage'], ['ka postura', 'cabbage'],
   ['kapasta', 'cabbage'], ['capasta', 'cabbage'], ['ka boost uh', 'cabbage'],
-  ['cabbage', 'cabbage'], ['капуста', 'cabbage'], ['капусту', 'cabbage'], ['капусточка', 'cabbage'],
+  ['ka boost ah', 'cabbage'], ['ka poost uh', 'cabbage'],
+  ['cabbage', 'cabbage'], ['cab edge', 'cabbage'], ['cab age', 'cabbage'], ['kabbage', 'cabbage'], ['капуста', 'cabbage'], ['капусту', 'cabbage'], ['капусточка', 'cabbage'],
 ]);
 
 // Keep phonetic matching confined to whole tokens with the name's consonant sounds.
@@ -30,18 +31,15 @@ export function parseCommand(transcript) {
   return heardName ? 'silence' : null;
 }
 
-export function commandFromResults(event) {
+export function commandFromResults(event, handled = new Set()) {
   let heardName = false;
   for (let index = event.resultIndex; index < event.results.length; index += 1) {
     const result = event.results[index];
-    if (!result.isFinal) continue;
+    if (!result.isFinal || handled.has(index)) continue;
     for (let option = 0; option < Math.min(result.length, 3); option += 1) {
       const command = parseCommand(result[option].transcript);
       if (command === 'cabbage') return command;
-      if (command === 'silence') {
-        heardName = true;
-        break;
-      }
+      if (command === 'silence') heardName = true;
     }
   }
   return heardName ? 'silence' : null;

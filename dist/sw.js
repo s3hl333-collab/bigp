@@ -1,4 +1,4 @@
-const CACHE = 'project-big-p-v6';
+const CACHE = 'project-big-p-v7';
 const SHELL = [
   './index.html', './app.mjs', './commands.mjs', './pet.mjs', './sound.mjs', './voice.mjs',
   './styles.css', './manifest.webmanifest',

@@ -110,6 +110,26 @@ test('serves a spoken snack after the shush animation', () => {
   assert.equal(pet.pose, 'idle');
 });
 
+test('spoken snacks animate from interim speech and are not repeated on the final result', () => {
+  for (const phrase of ['Kapusta', 'ka poost uh', 'cabbage', 'cab edge']) {
+    const { voice, instances, clock } = fixture();
+    const poses = [];
+    const pet = new PetActions({ onPose: pose => poses.push(pose), onSound() {}, stopSounds() {}, clock });
+    voice.onCommand = command => pet.hear(command);
+    voice.toggle();
+    const [engine] = instances;
+    assert.equal(engine.interimResults, true);
+    engine.onresult({ resultIndex: 0, results: [result(false, phrase)] });
+    assert.equal(pet.pose, 'cabbage', phrase);
+    clock.advance(4800);
+    engine.onresult({ resultIndex: 0, results: [result(false, phrase)] });
+    engine.onresult({ resultIndex: 0, results: [result(true, phrase)] });
+    assert.equal(pet.pose, 'idle');
+    engine.onresult({ resultIndex: 1, results: [result(true, phrase), result(true, phrase)] });
+    assert.deepEqual(poses, ['cabbage', 'idle', 'cabbage']);
+  }
+});
+
 test('handles permission denial, unsupported browsers and insecure hosts', () => {
   const { voice, instances, clock } = fixture();
   voice.toggle();

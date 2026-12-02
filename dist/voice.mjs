@@ -1,4 +1,4 @@
-import { commandFromResults } from './commands.mjs';
+import { commandFromResults, parseCommand } from './commands.mjs';
 
 const blocked = new Set(['not-allowed', 'service-not-allowed']);
 const unavailable = new Set(['audio-capture', 'language-not-supported']);
@@ -104,11 +104,12 @@ export class VoiceControl {
       this.#engine = engine;
       engine.lang = defaultLanguage;
       engine.continuous = true;
-      engine.interimResults = false;
+      engine.interimResults = true;
       engine.maxAlternatives = 3;
       if (this.#localAvailable && 'processLocally' in engine) engine.processLocally = true;
 
       let capturing = false;
+      const earlySnacks = new Set();
       const hasAudioEvent = 'onaudiostart' in engine;
       const listening = () => {
         if (this.#engine !== engine || capturing) return;
@@ -123,11 +124,28 @@ export class VoiceControl {
         if (this.#engine !== engine) return;
         listening();
         this.#networkFailures = 0;
-        const command = commandFromResults(event);
+        const finalCommand = commandFromResults(event, earlySnacks);
+        let finalReceived = false;
+        let snackHeard = finalCommand === 'cabbage';
+        for (let index = event.resultIndex; index < event.results.length; index += 1) {
+          const result = event.results[index];
+          if (result.isFinal) {
+            if (!earlySnacks.delete(index)) finalReceived = true;
+          } else if (!earlySnacks.has(index) && parseCommand(result[0]?.transcript ?? '') === 'cabbage') {
+            earlySnacks.add(index);
+            snackHeard = true;
+          }
+        }
+        // A recognizer can retract the last interim result without finalizing it.
+        for (const index of earlySnacks) {
+          if (index >= event.results.length) earlySnacks.delete(index);
+        }
+
+        const command = snackHeard ? 'cabbage' : finalCommand;
         if (command) {
           this.#setStatus('listening');
           this.onCommand(command);
-        } else if (Array.from(event.results).slice(event.resultIndex).some(result => result.isFinal)) {
+        } else if (finalReceived) {
           this.#setStatus('unmatched');
         }
       };
