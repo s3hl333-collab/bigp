@@ -5,6 +5,8 @@ import { VoiceControl } from './voice.mjs';
 const scene = document.querySelector('#scene');
 const label = document.querySelector('#pose-label');
 const voiceButton = document.querySelector('#voice-toggle');
+const voiceTabLink = document.querySelector('#voice-tab-link');
+voiceTabLink.hidden = window.self === window.top;
 const voiceTitle = document.querySelector('#voice-title');
 const voiceHint = document.querySelector('#voice-hint');
 const soundButton = document.querySelector('#sound-toggle');
@@ -12,11 +14,10 @@ const actions = document.querySelectorAll('[data-command]');
 
 const voiceCopy = {
   off: ['Voice is off', 'Turn on the mic and say “Petryk” or “Kapusta”.'],
-  permission: ['Allow microphone', 'Choose Allow in your browser’s microphone prompt.'],
-  'permission-timeout': ['Microphone permission needed', 'Open Big P in your browser and allow the mic, or use the buttons.'],
-  starting: ['Starting voice…', 'Waiting for your browser’s speech service.'],
+  starting: ['Starting voice…', 'Allow the microphone if your browser asks.'],
   stalled: ['Speech service unavailable', 'Try Big P in Chrome or Safari. You can still use the buttons.'],
   listening: ['Listening', 'Say “Petryk” or “Kapusta”.'],
+  unmatched: ['Listening', 'Try saying “Petryk” or “Kapusta” again.'],
   paused: ['Voice paused', 'Listening resumes when you return.'],
   blocked: ['Microphone blocked', 'Allow the mic in browser settings, or use the buttons.'],
   unavailable: ['Microphone unavailable', 'You can still play using the buttons.'],
@@ -29,11 +30,11 @@ function renderVoice(status, enabled) {
   voiceTitle.textContent = title;
   voiceHint.textContent = hint;
   voiceButton.disabled = status === 'unsupported';
-  voiceButton.dataset.status = status;
+  voiceButton.dataset.status = status === 'unmatched' ? 'listening' : status;
   voiceButton.setAttribute('aria-pressed', String(enabled));
   voiceButton.setAttribute('aria-label', enabled ? 'Turn off voice control' : 'Turn on voice control');
   voiceButton.querySelector('use').setAttribute('href',
-    ['blocked', 'unavailable', 'unsupported', 'network', 'stalled', 'permission-timeout'].includes(status) ? '#voice-off' : '#mic');
+    ['blocked', 'unavailable', 'unsupported', 'network', 'stalled'].includes(status) ? '#voice-off' : '#mic');
 }
 
 function renderPose(pose) {
@@ -71,9 +72,6 @@ const pet = new PetActions({
 const voice = new VoiceControl({
   Recognition: window.SpeechRecognition ?? window.webkitSpeechRecognition,
   secure: window.isSecureContext,
-  requestMicrophone: navigator.mediaDevices?.getUserMedia
-    ? () => navigator.mediaDevices.getUserMedia({ audio: true })
-    : undefined,
   onStatus: renderVoice,
   onCommand: command => pet.hear(command),
 });

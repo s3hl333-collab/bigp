@@ -14,13 +14,10 @@ export class VoiceControl {
   #paused = false;
   #networkFailures = 0;
   #earlyEnds = 0;
-  #requestId = 0;
-  #hasPermission = false;
   #localAvailable = false;
 
-  constructor({ Recognition, requestMicrophone, onStatus, onCommand, secure = true, clock = globalThis }) {
+  constructor({ Recognition, onStatus, onCommand, secure = true, clock = globalThis }) {
     this.Recognition = secure ? Recognition : null;
-    this.requestMicrophone = requestMicrophone;
     this.onStatus = onStatus;
     this.onCommand = onCommand;
     this.clock = clock;
@@ -43,7 +40,7 @@ export class VoiceControl {
     this.#networkFailures = 0;
     this.#earlyEnds = 0;
     if (this.#paused) this.#setStatus('paused');
-    else this.#ensurePermission();
+    else this.#start();
   }
 
   setPaused(paused) {
@@ -54,13 +51,12 @@ export class VoiceControl {
       this.#release();
       this.#setStatus('paused');
     } else {
-      this.#ensurePermission();
+      this.#start();
     }
   }
 
   stop(status = 'off') {
     this.enabled = false;
-    this.#hasPermission = false;
     this.#release();
     this.#setStatus(this.Recognition ? status : 'unsupported');
   }
@@ -76,7 +72,6 @@ export class VoiceControl {
   }
 
   #release(abort = true) {
-    this.#requestId += 1;
     this.#clearDeadline();
     if (this.#restart !== null) {
       this.clock.clearTimeout(this.#restart);
@@ -88,26 +83,6 @@ export class VoiceControl {
     engine.onstart = engine.onaudiostart = engine.onresult = engine.onerror = engine.onend = null;
     if (abort) {
       try { engine.abort(); } catch { /* Browser already closed the session. */ }
-    }
-  }
-
-  async #ensurePermission() {
-    if (this.#hasPermission || !this.requestMicrophone) {
-      this.#start();
-      return;
-    }
-    const requestId = ++this.#requestId;
-    this.#setStatus('permission');
-    this.#deadline = this.clock.setTimeout(() => this.stop('permission-timeout'), 20000);
-    try {
-      const stream = await this.requestMicrophone();
-      for (const track of stream.getTracks()) track.stop();
-      if (requestId !== this.#requestId || !this.enabled || this.#paused) return;
-      this.#clearDeadline();
-      this.#hasPermission = true;
-      this.#start();
-    } catch (error) {
-      if (requestId === this.#requestId) this.stop(permissionErrors.has(error.name) ? 'blocked' : 'unavailable');
     }
   }
 
@@ -149,12 +124,17 @@ export class VoiceControl {
         listening();
         this.#networkFailures = 0;
         const command = commandFromResults(event);
-        if (command) this.onCommand(command);
+        if (command) {
+          this.#setStatus('listening');
+          this.onCommand(command);
+        } else if (Array.from(event.results).slice(event.resultIndex).some(result => result.isFinal)) {
+          this.#setStatus('unmatched');
+        }
       };
       engine.onerror = ({ error }) => {
         if (this.#engine !== engine) return;
         if (error === 'not-allowed') this.stop('blocked');
-        else if (error === 'service-not-allowed' && engine.processLocally) {
+        else if ((error === 'service-not-allowed' || error === 'language-not-supported') && engine.processLocally) {
           this.#localAvailable = false;
           this.#release();
           this.#retry();
@@ -176,7 +156,7 @@ export class VoiceControl {
         }
         this.#retry(this.#networkFailures ? 800 * this.#networkFailures : 360);
       };
-      this.#deadline = this.clock.setTimeout(() => this.stop('stalled'), 8000);
+      this.#deadline = this.clock.setTimeout(() => this.stop('stalled'), 20000);
       engine.start();
     } catch (error) {
       this.stop(permissionErrors.has(error.name) ? 'blocked' : 'unavailable');

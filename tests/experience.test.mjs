@@ -75,7 +75,11 @@ test('listens continuously, restarts a dropped session, and tears down once togg
   const [first] = instances;
   assert.equal(first.continuous, true);
   assert.equal(voice.status, 'listening');
+  first.onresult({ resultIndex: 0, results: [result(true, 'good afternoon')] });
+  assert.equal(voice.status, 'unmatched');
+  assert.deepEqual(commands, []);
   first.onresult({ resultIndex: 0, results: [result(true, 'Petryk')] });
+  assert.equal(voice.status, 'listening');
   first.onresult({ resultIndex: 0, results: [result(true, 'Kapusta')] });
   assert.deepEqual(commands, ['silence', 'cabbage']);
   first.onend();
