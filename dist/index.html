@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f4e9">
+  <meta name="description" content="Meet Petryk, your little Ukrainian hare. Say his name or give him some kapusta.">
+  <title>Project Big P · Meet Petryk</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="rabbit" viewBox="0 0 24 24">
+      <path d="M8.4 10.8C6.7 7 6.2 3.3 7.7 2.8c1.4-.5 3.1 2.6 4.1 6.9m.7 0c.9-4.4 2.7-7.5 4.1-6.9 1.5.5 1 4.2-.7 8m4 5.3c0 3.2-3.5 5.1-7.9 5.1s-7.9-1.9-7.9-5.1 3.5-6.1 7.9-6.1 7.9 2.9 7.9 6.1Z"/>
+      <path d="M9 15.1h.1m5.8 0h.1m-3.8 2.5.8.6.8-.6"/>
+    </symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Zm4 4a4 4 0 0 1 0 6m2.6-8.6a8 8 0 0 1 0 11.2"/></symbol>
+    <symbol id="muted" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6"/></symbol>
+    <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11.5v.5a6.5 6.5 0 0 0 13 0v-.5M12 18.5v3m-3 0h6"/></symbol>
+    <symbol id="voice-off" viewBox="0 0 24 24"><path d="M12 18.5v3m-3 0h6M9 9V6a3 3 0 0 1 6 0v3m-5.1 4.6A3 3 0 0 0 15 12M6 12a6 6 0 0 0 10.6 3.9m1.4-3.8V11M3 3l18 18"/></symbol>
+  </svg>
+
+  <header class="masthead">
+    <div class="brand" aria-label="Project Big P">
+      <div class="brand-mark"><svg aria-hidden="true"><use href="#rabbit"/></svg></div>
+      <span>PROJECT <strong>BIG P</strong></span>
+    </div>
+    <button id="sound-toggle" class="sound-toggle" type="button" aria-label="Mute sound" aria-pressed="false">
+      <svg aria-hidden="true"><use href="#speaker"/></svg><span>Sound on</span>
+    </button>
+  </header>
+
+  <main class="main">
+    <div class="intro">
+      <h1>Meet <em>Petryk<span>.</span></em></h1>
+      <p>Your little Ukrainian hare.</p>
+    </div>
+
+    <section class="scene" id="scene" data-pose="idle" aria-label="Petryk’s meadow">
+      <div class="scene-grain" aria-hidden="true"></div>
+      <div class="pose-badge" id="pose-status" role="status" aria-atomic="true">
+        <span class="pose-dot" aria-hidden="true"></span>
+        <span id="pose-label">Just chilling</span>
+      </div>
+      <i class="pollen pollen-one" aria-hidden="true"></i>
+      <i class="pollen pollen-two" aria-hidden="true"></i>
+      <i class="pollen pollen-three" aria-hidden="true"></i>
+      <div class="pet" role="img" aria-label="Petryk, a brown hare with long upright ears">
+        <div class="pet-shadow"></div>
+        <img class="offer" src="./assets/leaf.webp" alt="" draggable="false">
+        <div class="pose idle">
+          <img class="idle-body" src="./assets/idle.png" alt="" draggable="false" fetchpriority="high">
+          <img class="idle-ears" src="./assets/idle.png" alt="" draggable="false">
+          <img class="blink" src="./assets/blink.webp" alt="" draggable="false">
+        </div>
+        <div class="pose silence">
+          <img src="./assets/silence.png" alt="" draggable="false">
+        </div>
+        <img class="rising-paw" src="./assets/paw.webp" alt="" draggable="false">
+        <div class="pose cabbage">
+          <div class="chew">
+            <img src="./assets/cabbage.png" alt="" draggable="false">
+            <img class="bite bite-one" src="./assets/cabbage-bite.webp" alt="" draggable="false">
+            <img class="bite bite-two" src="./assets/cabbage-last.webp" alt="" draggable="false">
+          </div>
+          <i class="crumb crumb-one"></i><i class="crumb crumb-two"></i>
+        </div>
+      </div>
+    </section>
+
+    <section class="control-deck" aria-label="Interact with Petryk">
+      <div class="voice">
+        <button id="voice-toggle" class="mic-button" type="button" aria-label="Enable voice control" aria-pressed="false" aria-describedby="voice-hint">
+          <svg aria-hidden="true"><use href="#mic"/></svg><span class="mic-dot" aria-hidden="true"></span>
+        </button>
+        <div class="voice-copy" role="status" aria-atomic="true">
+          <div id="voice-title">Voice is off</div>
+          <div id="voice-hint">Turn on the mic and say “Petryk” or “Kapusta”.</div>
+        </div>
+      </div>
+      <div class="manual" aria-label="Manual commands">
+        <button class="action action-silence" type="button" data-command="silence"><span aria-hidden="true">🤫</span> Silence</button>
+        <button class="action action-cabbage" type="button" data-command="cabbage"><span aria-hidden="true">🥬</span> Kapusta</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>
