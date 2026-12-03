@@ -123,6 +123,8 @@
     aboveNoise = 0;
     quiet = 0;
     overlong = false;
+    levels = [];
+    levelIndex = 0;
 
     reset() {
       this.preRoll = [];
@@ -134,6 +136,14 @@
 
     add(samples) {
       const rms = Math.sqrt(samples.reduce((sum, value) => sum + value ** 2, 0) / samples.length);
+      // Follow the room's quietest frames even during a long burst of sound.
+      // Updating only below the old threshold could lock capture in "overlong".
+      this.levels[this.levelIndex] = rms;
+      this.levelIndex = (this.levelIndex + 1) % 60;
+      if (this.levelIndex % 10 === 0 && this.levels.length >= 30) {
+        const sorted = this.levels.slice().sort((a, b) => a - b);
+        this.noise = sorted[Math.floor(sorted.length * .15)];
+      }
       const voiced = rms > Math.max(35, this.noise * 2.8);
       if (this.overlong) {
         this.quiet = voiced ? 0 : this.quiet + 1;

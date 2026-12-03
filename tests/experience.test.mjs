@@ -269,3 +269,15 @@ test('reports missed local audio and releases the listener with the microphone',
   assert.equal(engine.onmissed, null);
   assert.ok(engine.aborted);
 });
+
+test('captures a short name after continuous room noise', async () => {
+  await import('../dist/voice-model/features.js');
+  const capture = new globalThis.BigPVoiceFeatures.SpeechFrames();
+  const frame = amplitude => Int16Array.from({ length: 320 }, (_, i) => i % 2 ? amplitude : -amplitude);
+  const room = frame(160);
+  for (let i = 0; i < 180; i++) capture.add(room);
+  for (let i = 0; i < 18; i++) capture.add(frame(750));
+  const clips = Array.from({ length: 15 }, () => capture.add(room)).filter(Boolean);
+  assert.equal(clips.length, 1);
+  assert.ok(clips[0].includes(750));
+});

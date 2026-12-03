@@ -1,0 +1,12 @@
+pronunciations.js contains acoustic feature vectors derived from two Lingua Libre recordings of Patrick.
+
+English recording by Vealhurl
+https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Vealhurl-Patrick.wav
+
+French recording by Arthur Crbz
+https://commons.wikimedia.org/wiki/File:LL-Q150_(fra)-Arthur_Crbz-Patrick.wav
+
+The recordings and their derived feature vectors are licensed under Creative Commons Attribution-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Changes include resampling, mixing with simulated room noise, time normalization and extracting spectral features.

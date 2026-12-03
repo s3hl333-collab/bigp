@@ -53,6 +53,7 @@ function startDecoder(binary) {
   config.push_back(['-samprate', String(sampleRateHz)]);
   config.push_back(['-logfn', '/dev/null']);
   const decoder = new Module.Recognizer(config);
+  const clipDecoder = new Module.Recognizer(config);
   config.delete();
   const pcm = new Module.AudioBuffer();
   const segments = new Module.Segmentation();
@@ -71,7 +72,7 @@ function startDecoder(binary) {
   if (!restart()) throw new Error('Could not start decoding speech');
 
   let recentLevel = 155;
-  return data => {
+  function listen(data) {
     const energy = data.reduce((sum, sample) => sum + sample ** 2, 0) / data.length;
     recentLevel = Math.max(Math.sqrt(energy), recentLevel * .986, 155);
     const gain = Math.max(1, Math.min(6, 1100 / recentLevel));
@@ -96,43 +97,86 @@ function startDecoder(binary) {
       if (!restart()) throw new Error('Could not restart speech decoding');
     }
     return heard ? 'Patrik' : '';
-  };
+  }
+
+  function recognizeClip(clip) {
+    // A fresh utterance keeps earlier room noise out of the keyword search.
+    if (clipDecoder.start() !== Module.ReturnType.SUCCESS) throw new Error('Could not start clip recognition');
+    let peak = 1;
+    for (const sample of clip) peak = Math.max(peak, Math.abs(sample));
+    const gain = Math.min(12, 20000 / peak);
+    let matched = false;
+    // The decoder needs trailing frames to finish the last consonant.
+    for (let offset = -4800; offset < clip.length + 6400 && !matched; offset += 320) {
+      // The endpoint includes a frame of room tone. Seed noise estimation
+      // with that frame before playing the word into the decoder.
+      const frame = offset < 0 || offset >= clip.length ? clip.length - 320 : offset;
+      for (let i = 0; i < 320; i++) pcm.set(i, Math.round(clip[frame + i] * gain));
+      clipDecoder.process(pcm);
+      matched = heardPatrik(clipDecoder, segments);
+    }
+    clipDecoder.stop();
+    matched ||= heardPatrik(clipDecoder, segments);
+    return matched;
+  }
+  return { listen, recognizeClip };
 }
 
-importScripts('./features.js', './stock.js?v=2');
+importScripts('./features.js?v=2', './stock.js?v=2', './pronunciations.js');
+const templates = [...BigPStockVoice, ...BigPHumanVoice];
 const { extractFeatures, voiceDistance, SpeechFrames } = BigPVoiceFeatures;
 const speech = new SpeechFrames();
 let keywordsProcess = null;
-let defaultMatched = false;
+let samplesSeen = 0;
+let lastMatch = -Infinity;
+let pendingClip = null;
+let loading = true;
 
-self.onmessage = ({ data }) => {
-  if (!(data instanceof Int16Array) || data.length !== 320) return;
-  let heard = '';
+function signalMatch() {
+  pendingClip = null;
+  // Both searches can report the same word a few frames apart.
+  if (samplesSeen - lastMatch < sampleRateHz * .65) return;
+  lastMatch = samplesSeen;
+  self.postMessage({ heard: 'Patrik' });
+}
+
+function matchClip(clip) {
   try {
-    if (keywordsProcess) heard = keywordsProcess(data);
+    if (keywordsProcess?.recognizeClip(clip)) return true;
   } catch {
     modelUnavailable();
   }
-  if (heard) {
-    defaultMatched = true;
-    self.postMessage({ heard });
+  const feature = extractFeatures(clip);
+  return templates.some(template => voiceDistance(template, feature) < .57);
+}
+
+self.onmessage = ({ data }) => {
+  if (!(data instanceof Int16Array) || data.length !== 320) return;
+  samplesSeen += data.length;
+  let heard = '';
+  try {
+    if (keywordsProcess) heard = keywordsProcess.listen(data);
+  } catch {
+    modelUnavailable();
   }
+  if (heard) signalMatch();
 
   const clip = speech.add(data);
   if (!clip) return;
-  if (!defaultMatched) {
-    const feature = extractFeatures(clip);
-    if (BigPStockVoice.some(template => voiceDistance(template, feature) < .57)) {
-      self.postMessage({ heard: 'Patrik' });
+  if (lastMatch < samplesSeen - clip.length - 320 * 9) {
+    if (matchClip(clip)) {
+      signalMatch();
     } else {
+      if (loading) pendingClip = { clip, time: performance.now() };
       self.postMessage({ missed: true });
     }
   }
-  defaultMatched = false;
 };
 self.postMessage({ ready: true });
 
 function modelUnavailable() {
+  loading = false;
+  pendingClip = null;
   keywordsProcess = null;
   self.postMessage({ modelUnavailable: true });
 }
@@ -145,6 +189,11 @@ Promise.all([readAsset('./en-us.bin'), readAsset('./pocketsphinx.wasm')])
     Module.onRuntimeInitialized = () => {
       try {
         keywordsProcess = startDecoder(binary);
+        loading = false;
+        if (pendingClip && performance.now() - pendingClip.time < 1800 && matchClip(pendingClip.clip)) {
+          signalMatch();
+        }
+        pendingClip = null;
         self.postMessage({ modelReady: true });
       } catch {
         modelUnavailable();
