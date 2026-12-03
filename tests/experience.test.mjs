@@ -252,27 +252,20 @@ test('falls back to browser speech when the local recognizer cannot start', () =
   assert.deepEqual(commands, []);
 });
 
-test('allows pronunciation practice after missed audio and releases it with the microphone', () => {
-  const calls = [];
+test('reports missed local audio and releases the listener with the microphone', () => {
   const { voice, instances } = fixture({
     Recognition: class {
+      onmissed = null;
       constructor() { instances.push(this); }
       start() { this.onstart(); }
       abort() { this.aborted = true; }
-      practice(start) { calls.push(start); }
     },
   });
-  assert.equal(voice.canPractice, false);
   voice.toggle();
   const [engine] = instances;
   engine.onmissed();
   assert.equal(voice.status, 'unmatched');
-  assert.equal(voice.canPractice, true);
-  voice.practice(true);
-  voice.practice(false);
   voice.toggle();
-  assert.deepEqual(calls, [true, false]);
-  assert.equal(voice.canPractice, false);
   assert.equal(engine.onmissed, null);
   assert.ok(engine.aborted);
 });

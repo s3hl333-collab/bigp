@@ -10,19 +10,8 @@ const voiceTabLink = document.querySelector('#voice-tab-link');
 voiceTabLink.hidden = window.self === window.top;
 const voiceTitle = document.querySelector('#voice-title');
 const voiceHint = document.querySelector('#voice-hint');
-const teachName = document.querySelector('#teach-name');
 const soundButton = document.querySelector('#sound-toggle');
 const actions = document.querySelectorAll('[data-command]');
-let practiceState = 'idle';
-const practiceCopy = {
-  first: 'Say “Patrik” once, then pause.',
-  second: 'Say “Patrik” one more time.',
-  retry: 'That sounded different. Try “Patrik” again.',
-  timeout: 'No clear word heard. Tap Teach Patrik to try again.',
-  saved: 'Pronunciation saved. Say “Patrik” to try it.',
-};
-const isPracticing = () => ['first', 'second', 'retry'].includes(practiceState);
-
 const voiceCopy = {
   off: ['Voice is off', 'Turn on the mic and say “Patrik”.'],
   starting: ['Starting voice…', 'Allow the microphone if your browser asks.'],
@@ -38,11 +27,8 @@ const voiceCopy = {
 
 function renderVoice(status, enabled) {
   const [title, hint] = voiceCopy[status];
-  if (!voice.canPractice) practiceState = 'idle';
-  teachName.hidden = !voice.canPractice;
-  teachName.textContent = isPracticing() ? 'Cancel practice' : 'Teach Patrik';
-  voiceTitle.textContent = isPracticing() ? 'Learning your pronunciation' : title;
-  voiceHint.textContent = practiceCopy[practiceState] ?? hint;
+  voiceTitle.textContent = title;
+  voiceHint.textContent = hint;
   voiceButton.disabled = status === 'unsupported';
   voiceButton.dataset.status = status === 'unmatched' ? 'listening' : status;
   voiceButton.setAttribute('aria-pressed', String(enabled));
@@ -89,20 +75,8 @@ const voice = new VoiceControl({
   fallbackRecognition: localVoiceAvailable ? browserSpeech : undefined,
   secure: window.isSecureContext,
   onStatus: renderVoice,
-  onCommand: command => {
-    if (practiceState === 'saved') {
-      practiceState = 'idle';
-      renderVoice(voice.status, voice.enabled);
-    }
-    pet.play(command);
-  },
-  onPractice: status => {
-    practiceState = status;
-    renderVoice(voice.status, voice.enabled);
-  },
+  onCommand: command => pet.play(command),
 });
-
-teachName.addEventListener('click', () => voice.practice(!isPracticing()));
 
 voiceButton.addEventListener('click', () => {
   sound.unlock();

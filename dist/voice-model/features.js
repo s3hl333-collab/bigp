@@ -116,13 +116,6 @@
     return Math.sqrt(previous[templateLength] / (templateLength * featureCount)) / 30;
   }
 
-  function validProfile(profile) {
-    return Array.isArray(profile) && profile.length === 2 && profile.every(template =>
-      Array.isArray(template) && template.length === templateLength * featureCount
-      && template.every(value => Number.isInteger(value) && Math.abs(value) <= 126),
-    );
-  }
-
   class SpeechFrames {
     noise = 26;
     preRoll = [];
@@ -174,5 +167,5 @@
     }
   }
 
-  globalThis.BigPVoicePractice = { extractFeatures, voiceDistance, validProfile, SpeechFrames };
+  globalThis.BigPVoiceFeatures = { extractFeatures, voiceDistance, SpeechFrames };
 })();

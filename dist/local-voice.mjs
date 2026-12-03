@@ -1,10 +1,5 @@
 const AudioEngine = globalThis.AudioContext ?? globalThis.webkitAudioContext;
 const modelPath = name => new URL('./voice-model/' + name, import.meta.url);
-const profileKey = 'big-p-patrik-voice-v1';
-let savedProfile;
-try { savedProfile = JSON.parse(globalThis.localStorage?.getItem(profileKey) ?? 'null'); }
-catch { savedProfile = null; }
-
 export const localVoiceAvailable = Boolean(
   globalThis.navigator?.mediaDevices?.getUserMedia && AudioEngine
   && globalThis.Worker && globalThis.AudioWorkletNode && globalThis.WebAssembly
@@ -12,6 +7,7 @@ export const localVoiceAvailable = Boolean(
 
 export class LocalVoiceRecognition {
   onaudiostart = null;
+  onmissed = null;
   #context;
   #stream;
   #worker;
@@ -55,7 +51,7 @@ export class LocalVoiceRecognition {
 
   #startWorker() {
     return new Promise((resolve, reject) => {
-      this.#worker = new Worker(modelPath('listen.js?v=6'));
+      this.#worker = new Worker(modelPath('listen.js?v=7'));
       const fail = () => {
         reject(new Error('Local voice recognition failed'));
         this.#fail('local-engine');
@@ -64,27 +60,14 @@ export class LocalVoiceRecognition {
       this.#worker.onmessage = ({ data }) => {
         if (this.#closed) return;
         if (data.failed) fail();
-        else if (data.ready) {
-          this.#worker.postMessage({ kind: 'profile', profile: savedProfile });
-          resolve();
-        } else if (data.practice) {
-          if (data.profile) {
-            savedProfile = data.profile;
-            try { globalThis.localStorage?.setItem(profileKey, JSON.stringify(savedProfile)); }
-            catch { /* Keep the profile for this visit. */ }
-          }
-          this.onpractice?.(data.practice);
-        } else if (data.missed) this.onmissed?.();
+        else if (data.ready) resolve();
+        else if (data.missed) this.onmissed?.();
         else if (data.heard) {
           const result = Object.assign([{ transcript: data.heard }], { isFinal: true });
           this.onresult?.({ resultIndex: 0, results: [result] });
         }
       };
     });
-  }
-
-  practice(start) {
-    this.#worker?.postMessage({ kind: start ? 'practice' : 'cancel-practice' });
   }
 
   #fail(error) {

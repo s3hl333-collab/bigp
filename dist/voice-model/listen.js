@@ -99,100 +99,36 @@ function startDecoder(binary) {
   };
 }
 
-importScripts('./practice.js?v=2', './stock.js?v=2');
-const { extractFeatures, voiceDistance, validProfile, SpeechFrames } = BigPVoicePractice;
+importScripts('./features.js', './stock.js?v=2');
+const { extractFeatures, voiceDistance, SpeechFrames } = BigPVoiceFeatures;
 const speech = new SpeechFrames();
-let profile = null;
-let threshold = 0;
-let examples = null;
-let practiceTimeout;
 let keywordsProcess = null;
 let defaultMatched = false;
-let suppressKeywords = 0;
-
-function useProfile(templates) {
-  if (!validProfile(templates)) return;
-  profile = templates;
-  threshold = Math.max(.68, Math.min(1, voiceDistance(...profile) * 1.20 + .17));
-}
-
-function practiceStatus(practice) {
-  self.postMessage({ practice });
-}
-
-function waitForExample() {
-  clearTimeout(practiceTimeout);
-  practiceTimeout = setTimeout(() => {
-    examples = null;
-    speech.reset();
-    practiceStatus('timeout');
-  }, 10000);
-}
-
-function processPractice(data) {
-  const clip = speech.add(data);
-  if (!clip) return;
-  if (!examples && defaultMatched) {
-    defaultMatched = false;
-    return;
-  }
-  const feature = extractFeatures(clip);
-  if (examples) {
-    if (!examples.length) {
-      examples.push(feature);
-      waitForExample();
-      practiceStatus('second');
-      return;
-    }
-    if (voiceDistance(examples[0], feature) > .82) {
-      waitForExample();
-      practiceStatus('retry');
-      return;
-    }
-    clearTimeout(practiceTimeout);
-    useProfile([examples[0], feature]);
-    examples = null;
-    suppressKeywords = 12;
-    // Only the normalized features are kept. Audio stays in this worker.
-    self.postMessage({ practice: 'saved', profile });
-  } else if (profile?.some(template => voiceDistance(template, feature) < threshold)
-    || BigPStockVoice.some(template => voiceDistance(template, feature) < .57)) {
-    self.postMessage({ heard: 'Patrik' });
-  } else {
-    self.postMessage({ missed: true });
-  }
-  defaultMatched = false;
-}
 
 self.onmessage = ({ data }) => {
-  if (data instanceof Int16Array && data.length === 320) {
-    let heard = '';
-    try {
-      if (keywordsProcess) heard = keywordsProcess(data);
-    } catch {
-      modelUnavailable();
-    }
-    if (heard && !examples && !suppressKeywords) {
-      defaultMatched = true;
-      self.postMessage({ heard });
-    }
-    if (suppressKeywords) suppressKeywords -= 1;
-    processPractice(data);
-  } else if (data?.kind === 'profile') {
-    useProfile(data.profile);
-  } else if (data?.kind === 'practice') {
-    examples = [];
-    defaultMatched = false;
-    speech.reset();
-    waitForExample();
-    practiceStatus('first');
-  } else if (data?.kind === 'cancel-practice') {
-    clearTimeout(practiceTimeout);
-    examples = null;
-    suppressKeywords = 12;
-    speech.reset();
-    practiceStatus('idle');
+  if (!(data instanceof Int16Array) || data.length !== 320) return;
+  let heard = '';
+  try {
+    if (keywordsProcess) heard = keywordsProcess(data);
+  } catch {
+    modelUnavailable();
   }
+  if (heard) {
+    defaultMatched = true;
+    self.postMessage({ heard });
+  }
+
+  const clip = speech.add(data);
+  if (!clip) return;
+  if (!defaultMatched) {
+    const feature = extractFeatures(clip);
+    if (BigPStockVoice.some(template => voiceDistance(template, feature) < .57)) {
+      self.postMessage({ heard: 'Patrik' });
+    } else {
+      self.postMessage({ missed: true });
+    }
+  }
+  defaultMatched = false;
 };
 self.postMessage({ ready: true });
 
