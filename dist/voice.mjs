@@ -16,11 +16,12 @@ export class VoiceControl {
   #earlyEnds = 0;
   #localAvailable = false;
 
-  constructor({ Recognition, fallbackRecognition, onStatus, onCommand, secure = true, clock = globalThis }) {
+  constructor({ Recognition, fallbackRecognition, onStatus, onCommand, onPractice, secure = true, clock = globalThis }) {
     this.Recognition = secure ? Recognition : null;
     this.fallbackRecognition = secure ? fallbackRecognition : null;
     this.onStatus = onStatus;
     this.onCommand = onCommand;
+    this.onPractice = onPractice;
     this.clock = clock;
 
     if (!this.Recognition) this.status = 'unsupported';
@@ -56,6 +57,14 @@ export class VoiceControl {
     }
   }
 
+  get canPractice() {
+    return ['listening', 'unmatched'].includes(this.status) && typeof this.#engine?.practice === 'function';
+  }
+
+  practice(start) {
+    if (this.canPractice) this.#engine.practice(start);
+  }
+
   stop(status = 'off') {
     this.enabled = false;
     this.#release();
@@ -82,6 +91,7 @@ export class VoiceControl {
     this.#engine = null;
     if (!engine) return;
     engine.onstart = engine.onaudiostart = engine.onresult = engine.onerror = engine.onend = null;
+    if (typeof engine.practice === 'function') engine.onpractice = engine.onmissed = null;
     if (abort) {
       try { engine.abort(); } catch { /* Browser already closed the session. */ }
     }
@@ -115,6 +125,12 @@ export class VoiceControl {
       const engine = new this.Recognition();
       this.#engine = engine;
       engine.lang = defaultLanguage;
+      if (typeof engine.practice === 'function') {
+        engine.onpractice = this.onPractice;
+        engine.onmissed = () => {
+          if (this.#engine === engine && this.status === 'listening') this.#setStatus('unmatched');
+        };
+      }
       engine.continuous = true;
       engine.interimResults = true;
       engine.maxAlternatives = 5;

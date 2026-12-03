@@ -18,7 +18,7 @@ function heardPatrik(decoder, segments) {
   decoder.getHypseg(segments);
   for (let index = 0; index < segments.size(); index += 1) {
     const { ascr, start, end } = segments.get(index);
-    if (ascr / (end - start + 1) > -52) return true;
+    if (ascr / (end - start + 1) > -58) return true;
   }
   return false;
 }
@@ -70,15 +70,19 @@ function startDecoder(binary) {
 
   if (!restart()) throw new Error('Could not start decoding speech');
 
-  self.onmessage = ({ data }) => {
-    if (!(data instanceof Int16Array) || data.length !== pcm.size()) return;
-    for (let index = 0; index < data.length; index += 1) pcm.set(index, data[index]);
+  let recentLevel = 155;
+  return data => {
+    const energy = data.reduce((sum, sample) => sum + sample ** 2, 0) / data.length;
+    recentLevel = Math.max(Math.sqrt(energy), recentLevel * .986, 155);
+    const gain = Math.max(1, Math.min(6, 1100 / recentLevel));
+    for (let index = 0; index < data.length; index += 1) {
+      pcm.set(index, Math.round(Math.max(-32768, Math.min(32767, data[index] * gain))));
+    }
     decoder.process(pcm);
     elapsed += data.length;
 
-    const heard = heardPatrik(decoder, segments);
-    const energy = data.reduce((sum, sample) => sum + sample ** 2, 0) / data.length;
-    if (energy > 110 ** 2) {
+    let heard = heardPatrik(decoder, segments);
+    if (energy > 50 ** 2) {
       voiced = true;
       silentFrames = 0;
     } else if (voiced) {
@@ -88,28 +92,128 @@ function startDecoder(binary) {
     const utteranceEnded = silentFrames >= 20;
     if (heard || utteranceEnded || elapsed >= 45 * sampleRateHz) {
       decoder.stop();
-      if (heard || (utteranceEnded && heardPatrik(decoder, segments))) {
-        self.postMessage({ heard: 'Patrik' });
-      }
+      heard ||= utteranceEnded && heardPatrik(decoder, segments);
       if (!restart()) throw new Error('Could not restart speech decoding');
     }
+    return heard ? 'Patrik' : '';
   };
-  self.postMessage({ ready: true });
+}
+
+importScripts('./practice.js?v=2', './stock.js?v=2');
+const { extractFeatures, voiceDistance, validProfile, SpeechFrames } = BigPVoicePractice;
+const speech = new SpeechFrames();
+let profile = null;
+let threshold = 0;
+let examples = null;
+let practiceTimeout;
+let keywordsProcess = null;
+let defaultMatched = false;
+let suppressKeywords = 0;
+
+function useProfile(templates) {
+  if (!validProfile(templates)) return;
+  profile = templates;
+  threshold = Math.max(.68, Math.min(1, voiceDistance(...profile) * 1.20 + .17));
+}
+
+function practiceStatus(practice) {
+  self.postMessage({ practice });
+}
+
+function waitForExample() {
+  clearTimeout(practiceTimeout);
+  practiceTimeout = setTimeout(() => {
+    examples = null;
+    speech.reset();
+    practiceStatus('timeout');
+  }, 10000);
+}
+
+function processPractice(data) {
+  const clip = speech.add(data);
+  if (!clip) return;
+  if (!examples && defaultMatched) {
+    defaultMatched = false;
+    return;
+  }
+  const feature = extractFeatures(clip);
+  if (examples) {
+    if (!examples.length) {
+      examples.push(feature);
+      waitForExample();
+      practiceStatus('second');
+      return;
+    }
+    if (voiceDistance(examples[0], feature) > .82) {
+      waitForExample();
+      practiceStatus('retry');
+      return;
+    }
+    clearTimeout(practiceTimeout);
+    useProfile([examples[0], feature]);
+    examples = null;
+    suppressKeywords = 12;
+    // Only the normalized features are kept. Audio stays in this worker.
+    self.postMessage({ practice: 'saved', profile });
+  } else if (profile?.some(template => voiceDistance(template, feature) < threshold)
+    || BigPStockVoice.some(template => voiceDistance(template, feature) < .57)) {
+    self.postMessage({ heard: 'Patrik' });
+  } else {
+    self.postMessage({ missed: true });
+  }
+  defaultMatched = false;
+}
+
+self.onmessage = ({ data }) => {
+  if (data instanceof Int16Array && data.length === 320) {
+    let heard = '';
+    try {
+      if (keywordsProcess) heard = keywordsProcess(data);
+    } catch {
+      modelUnavailable();
+    }
+    if (heard && !examples && !suppressKeywords) {
+      defaultMatched = true;
+      self.postMessage({ heard });
+    }
+    if (suppressKeywords) suppressKeywords -= 1;
+    processPractice(data);
+  } else if (data?.kind === 'profile') {
+    useProfile(data.profile);
+  } else if (data?.kind === 'practice') {
+    examples = [];
+    defaultMatched = false;
+    speech.reset();
+    waitForExample();
+    practiceStatus('first');
+  } else if (data?.kind === 'cancel-practice') {
+    clearTimeout(practiceTimeout);
+    examples = null;
+    suppressKeywords = 12;
+    speech.reset();
+    practiceStatus('idle');
+  }
+};
+self.postMessage({ ready: true });
+
+function modelUnavailable() {
+  keywordsProcess = null;
+  self.postMessage({ modelUnavailable: true });
 }
 
 var Module = {};
-function reportFailure() {
-  self.postMessage({ failed: true });
-}
-
 Promise.all([readAsset('./en-us.bin'), readAsset('./pocketsphinx.wasm')])
   .then(([binary, wasmBinary]) => {
     Module.wasmBinary = new Uint8Array(wasmBinary);
-    Module.onAbort = reportFailure;
+    Module.onAbort = modelUnavailable;
     Module.onRuntimeInitialized = () => {
-      try { startDecoder(binary); }
-      catch { reportFailure(); }
+      try {
+        keywordsProcess = startDecoder(binary);
+        self.postMessage({ modelReady: true });
+      } catch {
+        modelUnavailable();
+      }
     };
     importScripts('./pocketsphinx.js');
   })
-  .catch(reportFailure);
+  .catch(modelUnavailable);
