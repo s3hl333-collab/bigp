@@ -279,6 +279,10 @@ test('recognizes Kapusta across syllable splits and lower-ranked final transcrip
     assert.equal(commandFromResult(result(false, phrase)), 'cabbage', phrase);
   }
   assert.equal(commandFromResult(result(true, 'other', 'filler', 'unrelated', 'Kapusta')), 'cabbage');
+  for (const phrase of ['kah poosh ta', 'ka pooz da', 'kuppoosta', 'ca badge', 'kab idge', 'ka baj']) {
+    assert.equal(parseCommand(phrase), 'cabbage', phrase);
+  }
+  for (const phrase of ['Patrik', 'Pet er Rick']) assert.equal(parseCommand(phrase), 'silence', phrase);
   for (const phrase of ['pasta', 'booster', 'can you post a letter']) {
     assert.equal(parseCommand(phrase), null, phrase);
   }

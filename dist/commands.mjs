@@ -1,7 +1,7 @@
 const names = new Map([
   ['petryk', 'silence'], ['petrik', 'silence'], ['petrick', 'silence'],
   ['petriek', 'silence'], ['petrich', 'silence'], ['petric', 'silence'], ['petrek', 'silence'], ['petruk', 'silence'],
-  ['patrick', 'silence'], ['pet rick', 'silence'], ['pet trick', 'silence'], ['peter rick', 'silence'],
+  ['patrik', 'silence'], ['patrick', 'silence'], ['pet rick', 'silence'], ['pet trick', 'silence'], ['peter rick', 'silence'],
   ['петрик', 'silence'], ['петрык', 'silence'], ['петрік', 'silence'], ['петрику', 'silence'],
   ['kapusta', 'cabbage'], ['capusta', 'cabbage'], ['kapoosta', 'cabbage'],
   ['capoosta', 'cabbage'], ['kapousta', 'cabbage'], ['kaposta', 'cabbage'],
@@ -13,10 +13,11 @@ const names = new Map([
 ]);
 
 // Keep phonetic matching confined to whole tokens with the name's consonant sounds.
-const nameSound = /^p[aeiou]+t+[aeiou]*r[aeiouy]+(?:ck|k|c|q)$/;
+const nameSound = /^p[aeiou]+t+[aeiou]*r+[aeiouy]+(?:ck|k|c|q)$/;
 
 // The English recognizer may split the stressed vowel and the final syllable.
-const snackSound = /^[kc](?:ah?|uh?|o)[pb](?:ooh?|ou|uh?|o|a)st(?:ah?|uh?|er)$/;
+const snackSound = /^[kcq](?:ah?|eh?|uh?|oh?)[pb]{1,2}(?:ooh?|ou|uw|uh?|oh?|ah?|aw)(?:sh|ss?|z)[td](?:ah?|uh?|er|eh?)$/;
+const secretSound = /^[kcq](?:ah?|eh?|uh?)[pb]{1,2}[aeiu]?(?:dge|j|tch)$/;
 
 export function normalizePhrase(text) {
   return (text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').match(/\p{L}+/gu) ?? []).join(' ');
@@ -32,11 +33,11 @@ export function parseCommand(transcript) {
     const command = oneWord ?? splitWord ?? threeWords;
     if (command === 'cabbage') return command;
     for (let length = 1; length <= Math.min(3, words.length - index); length += 1) {
-      if (snackSound.test(words.slice(index, index + length).join(''))) return 'cabbage';
+      const joined = words.slice(index, index + length).join('');
+      if (snackSound.test(joined) || secretSound.test(joined)) return 'cabbage';
+      if (nameSound.test(joined)) heardName = true;
     }
-    const soundsLikeName = nameSound.test(words[index])
-      || nameSound.test(words.slice(index, index + 2).join(''));
-    if (command === 'silence' || soundsLikeName) heardName = true;
+    if (command === 'silence') heardName = true;
   }
   return heardName ? 'silence' : null;
 }

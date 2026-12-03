@@ -18,7 +18,7 @@ const voiceCopy = {
   off: ['Voice is off', 'Turn on the mic and say “Petryk” or “Kapusta”.'],
   starting: ['Starting voice…', 'Allow the microphone if your browser asks.'],
   stalled: ['Speech service unavailable', 'Try Big P in Chrome or Safari. You can still use the buttons.'],
-  listening: ['Listening', 'Say “Petryk”, “Kapusta”, or “cabbage”.'],
+  listening: ['Listening', 'Say “Petryk” or “Kapusta”.'],
   unmatched: ['Listening', 'Try saying “Petryk” or “Kapusta” again.'],
   paused: ['Voice paused', 'Listening resumes when you return.'],
   blocked: ['Microphone blocked', 'Allow the mic in browser settings, or use the buttons.'],
@@ -31,7 +31,7 @@ function renderVoice(status, enabled) {
   const [title, hint] = voiceCopy[status];
   const missed = enabled && status !== 'paused' ? voice.unmatchedPhrase : '';
   teachSnack.hidden = !missed;
-  teachSnack.textContent = missed ? 'Use “' + missed + '” for Kapusta' : '';
+  teachSnack.textContent = missed ? 'Use that pronunciation for Kapusta' : '';
   voiceTitle.textContent = title;
   voiceHint.textContent = hint;
   voiceButton.disabled = status === 'unsupported';

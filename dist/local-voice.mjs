@@ -51,7 +51,7 @@ export class LocalVoiceRecognition {
 
   #startWorker() {
     return new Promise((resolve, reject) => {
-      this.#worker = new Worker(modelPath('listen.js'));
+      this.#worker = new Worker(modelPath('listen.js?v=2'));
       const fail = () => {
         reject(new Error('Local voice recognition failed'));
         this.#fail('local-engine');

@@ -1,17 +1,49 @@
 const sampleRateHz = 16000;
 const models = ['feat.params', 'mdef', 'means', 'noisedict', 'sendump', 'transition_matrices', 'variances'];
-const dictionary = `KAPUSTA K AH P UW S T AH
-KAPUSTA(2) K AA P UW S T AH
-KAPUSTA(3) K AE P AH S T AH
-KAPUSTA(4) K AH P AH S T AH
-KAPUSTA(5) K UH P UW S T AA
-CABBAGE K AE B AH JH
-CABBAGE(2) K AE B IH JH
-PETRYK P EH T R IH K
-PETRYK(2) P AE T R IH K
-PETRYK(3) P IY T R IH K
-`;
-const keywords = 'KAPUSTA /1e-25/\nCABBAGE /1e-25/\nPETRYK /1e-25/\n';
+const pronunciations = {
+  Kapusta: [
+    ['K AH P UW S T AH', 29], ['K AA P UW S T AH', 28], ['K AA P UW S T AA', 26],
+    ['K AE P UW S T AH', 23], ['K UH P UW S T AH', 23], ['K AH P UW S T AA', 23],
+    ['K AA P AA S T AH', 21], ['K AH P AH S T AH', 22], ['K AH P OW S T AH', 22],
+    ['K AH B UW S T AH', 22], ['K AH P UW Z D AH', 23], ['K AA P UW SH T AH', 24],
+  ],
+  Cabbage: [
+    ['K AE B AH JH', 16], ['K AE B IH JH', 16], ['K AH B AE JH', 22], ['K AH B IH JH', 16],
+  ],
+  Petryk: [
+    ['P EH T R IH K', 22], ['P AE T R IH K', 22], ['P IY T R IH K', 20],
+    ['P EH T AH R IH K', 22], ['P AE T R IY K', 21], ['P EH T R IY K', 22],
+    ['P EH T ER IH K', 22],
+  ],
+};
+
+// Keyword search uses one pronunciation per dictionary entry.
+const entries = Object.entries(pronunciations).flatMap(([command, sounds]) =>
+  sounds.map(([phones, threshold], index) => ({
+    tag: command.toUpperCase() + (index || ''), command, phones, threshold,
+  })),
+);
+const commandByTag = new Map(entries.map(({ tag, command }) => [tag, command]));
+const dictionary = entries.map(({ tag, phones }) => tag + ' ' + phones).join('\n') + '\n';
+const keywords = entries.map(({ tag, threshold }) => tag + ' /1e-' + threshold + '/').join('\n') + '\n';
+
+function matchedCommand(decoder, segments) {
+  if (!decoder.getHyp()) return '';
+  decoder.getHypseg(segments);
+  let bestScore = -52;
+  let heard = '';
+  for (let index = 0; index < segments.size(); index += 1) {
+    const segment = segments.get(index);
+    // Compare candidates per frame so longer pronunciations can compete.
+    const score = segment.ascr / (segment.end - segment.start + 1);
+    if (score <= bestScore) continue;
+    const command = commandByTag.get(segment.word.trim());
+    if (!command) continue;
+    bestScore = score;
+    heard = command;
+  }
+  return heard;
+}
 
 async function readAsset(path) {
   const response = await fetch(new URL(path, self.location.href));
@@ -45,6 +77,7 @@ function startDecoder(binary) {
   const decoder = new Module.Recognizer(config);
   config.delete();
   const pcm = new Module.AudioBuffer();
+  const segments = new Module.Segmentation();
   for (let index = 0; index < 320; index += 1) pcm.push_back(0);
   let elapsed = 0;
 
@@ -61,7 +94,7 @@ function startDecoder(binary) {
     decoder.process(pcm);
     elapsed += data.length;
 
-    const heard = decoder.getHyp().trim();
+    const heard = matchedCommand(decoder, segments);
     if (heard) self.postMessage({ heard });
     if (heard || elapsed >= 45 * sampleRateHz) {
       decoder.stop();
