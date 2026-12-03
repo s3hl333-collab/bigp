@@ -13,6 +13,16 @@ const voiceTitle = document.querySelector('#voice-title');
 const voiceHint = document.querySelector('#voice-hint');
 const soundButton = document.querySelector('#sound-toggle');
 const actions = document.querySelectorAll('[data-command]');
+let practiceState = 'idle';
+let modelState = 'loading';
+const practiceCopy = {
+  first: 'Say “Kapusta” once, then pause.',
+  second: 'Say “Kapusta” one more time.',
+  retry: 'That sounded different. Say “Kapusta” once more.',
+  timeout: 'No clear word heard. Tap Teach Kapusta to try again.',
+  saved: 'Learned your pronunciation. Say “Kapusta” to try it.',
+};
+const recordingPractice = () => ['first', 'second', 'retry'].includes(practiceState);
 
 const voiceCopy = {
   off: ['Voice is off', 'Turn on the mic and say “Petryk” or “Kapusta”.'],
@@ -29,11 +39,19 @@ const voiceCopy = {
 
 function renderVoice(status, enabled) {
   const [title, hint] = voiceCopy[status];
-  const missed = enabled && status !== 'paused' ? voice.unmatchedPhrase : '';
-  teachSnack.hidden = !missed;
-  teachSnack.textContent = missed ? 'Use that pronunciation for Kapusta' : '';
-  voiceTitle.textContent = title;
-  voiceHint.textContent = hint;
+  if (status !== 'listening') {
+    practiceState = 'idle';
+    modelState = 'loading';
+  }
+  const practiceAvailable = voice.canPractice;
+  const missed = enabled && status !== 'paused' && voice.unmatchedPhrase;
+  teachSnack.hidden = !(practiceAvailable || missed);
+  teachSnack.textContent = practiceAvailable
+    ? recordingPractice() ? 'Cancel practice' : 'Teach Kapusta'
+    : 'Use that pronunciation for Kapusta';
+  voiceTitle.textContent = recordingPractice() ? 'Learning your voice' : title;
+  voiceHint.textContent = practiceCopy[practiceState]
+    ?? (practiceAvailable && modelState === 'unavailable' ? 'Teach Big P how you say “Kapusta”.' : hint);
   voiceButton.disabled = status === 'unsupported';
   voiceButton.dataset.status = status === 'unmatched' ? 'listening' : status;
   voiceButton.setAttribute('aria-pressed', String(enabled));
@@ -84,11 +102,29 @@ const voice = new VoiceControl({
   fallbackRecognition: localVoiceAvailable ? browserSpeech : undefined,
   secure: window.isSecureContext,
   onStatus: renderVoice,
-  onCommand: command => pet.hear(command),
+  onCommand: command => {
+    if (practiceState === 'saved') {
+      practiceState = 'idle';
+      renderVoice(voice.status, voice.enabled);
+    }
+    pet.hear(command);
+  },
+  onPractice: status => {
+    practiceState = status;
+    renderVoice(voice.status, voice.enabled);
+  },
+  onModel: status => {
+    modelState = status;
+    if (voice.status === 'listening') renderVoice(voice.status, voice.enabled);
+  },
 });
 
 teachSnack.addEventListener('click', () => {
   sound.unlock();
+  if (voice.canPractice) {
+    voice.practice(!recordingPractice());
+    return;
+  }
   const phrase = voice.teachKapusta();
   if (!phrase) return;
   try { localStorage.setItem('big-p-kapusta', phrase); } catch { /* Remember for this visit. */ }

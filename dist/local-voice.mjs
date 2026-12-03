@@ -1,5 +1,9 @@
 const AudioEngine = globalThis.AudioContext ?? globalThis.webkitAudioContext;
 const modelPath = name => new URL('./voice-model/' + name, import.meta.url);
+const profileKey = 'big-p-voice-profile-v1';
+let savedProfile;
+try { savedProfile = JSON.parse(globalThis.localStorage?.getItem(profileKey) ?? 'null'); }
+catch { savedProfile = null; }
 
 export const localVoiceAvailable = Boolean(
   globalThis.navigator?.mediaDevices?.getUserMedia && AudioEngine
@@ -37,7 +41,7 @@ export class LocalVoiceRecognition {
   }
 
   async #connectMicrophone() {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, autoGainControl: true, noiseSuppression: true } });
     if (this.#closed) {
       for (const track of stream.getTracks()) track.stop();
       return;
@@ -51,7 +55,7 @@ export class LocalVoiceRecognition {
 
   #startWorker() {
     return new Promise((resolve, reject) => {
-      this.#worker = new Worker(modelPath('listen.js?v=2'));
+      this.#worker = new Worker(modelPath('listen.js?v=3'));
       const fail = () => {
         reject(new Error('Local voice recognition failed'));
         this.#fail('local-engine');
@@ -60,13 +64,28 @@ export class LocalVoiceRecognition {
       this.#worker.onmessage = ({ data }) => {
         if (this.#closed) return;
         if (data.failed) fail();
-        else if (data.ready) resolve();
-        else if (data.heard) {
+        else if (data.ready) {
+          this.#worker.postMessage({ kind: 'profile', profile: savedProfile });
+          resolve();
+        } else if (data.practice) {
+          if (data.profile) {
+            savedProfile = data.profile;
+            try { globalThis.localStorage?.setItem(profileKey, JSON.stringify(savedProfile)); }
+            catch { /* Keep the voice profile for this visit. */ }
+          }
+          this.onpractice?.(data.practice);
+        } else if (data.modelReady || data.modelUnavailable) {
+          this.onmodel?.(data.modelReady ? 'ready' : 'unavailable');
+        } else if (data.heard) {
           const result = Object.assign([{ transcript: data.heard }], { isFinal: true });
           this.onresult?.({ resultIndex: 0, results: [result] });
         }
       };
     });
+  }
+
+  practice(start) {
+    this.#worker?.postMessage({ kind: start ? 'practice' : 'cancel-practice' });
   }
 
   #fail(error) {
