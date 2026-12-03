@@ -58,9 +58,13 @@ function startDecoder(binary) {
   const segments = new Module.Segmentation();
   for (let index = 0; index < 320; index += 1) pcm.push_back(0);
   let elapsed = 0;
+  let voiced = false;
+  let silentFrames = 0;
 
   function restart() {
     elapsed = 0;
+    voiced = false;
+    silentFrames = 0;
     return decoder.start() === Module.ReturnType.SUCCESS;
   }
 
@@ -73,9 +77,20 @@ function startDecoder(binary) {
     elapsed += data.length;
 
     const heard = heardPatrik(decoder, segments);
-    if (heard) self.postMessage({ heard: 'Patrik' });
-    if (heard || elapsed >= 45 * sampleRateHz) {
+    const energy = data.reduce((sum, sample) => sum + sample ** 2, 0) / data.length;
+    if (energy > 110 ** 2) {
+      voiced = true;
+      silentFrames = 0;
+    } else if (voiced) {
+      silentFrames += 1;
+    }
+
+    const utteranceEnded = silentFrames >= 20;
+    if (heard || utteranceEnded || elapsed >= 45 * sampleRateHz) {
       decoder.stop();
+      if (heard || (utteranceEnded && heardPatrik(decoder, segments))) {
+        self.postMessage({ heard: 'Patrik' });
+      }
       if (!restart()) throw new Error('Could not restart speech decoding');
     }
   };
