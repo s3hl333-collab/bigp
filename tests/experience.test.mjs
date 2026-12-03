@@ -55,30 +55,29 @@ function fixture(options = {}) {
   return { voice, instances, updates, commands, clock };
 }
 
-test('matches normalized English and Ukrainian transcripts and likely alternatives', () => {
-  for (const phrase of ['Petryk!', 'Patrick', 'Hey Petrick', 'Pet Rick', 'Pat Rick', 'Patryk', 'Patterick', 'Петрику']) assert.equal(parseCommand(phrase), 'silence');
-  for (const phrase of ['Kapusta!', 'a Capoosta, please', 'каПуста!', 'Ka pusta', 'cabbage']) assert.equal(parseCommand(phrase), 'cabbage');
-  assert.equal(parseCommand('Please go to the post office'), null);
-  assert.equal(parseCommand('Petryk kapusta'), 'cabbage');
-  assert.equal(commandFromResult(result(true, 'Patrick', 'Kapusta')), 'cabbage');
-  assert.equal(commandFromResult(result(true, 'ka posture', 'kapusta')), 'cabbage');
+test('matches Patrik and alternate transcripts as one command', () => {
+  for (const phrase of ['Patrik!', 'Patrick', 'Petryk', 'Hey Petrick', 'Pat Rick', 'Петрику']) {
+    assert.equal(parseCommand(phrase), 'silence', phrase);
+  }
+  for (const phrase of ['Kapusta', 'cabbage', 'ka pusta', 'Please go to the post office']) {
+    assert.equal(parseCommand(phrase), null, phrase);
+  }
+  assert.equal(commandFromResult(result(true, 'paper trick', 'Patrik')), 'silence');
+  assert.equal(commandFromResult(result(false, 'paper trick', 'Patrik')), null);
 });
 
-test('reacts before finalization and handles a snack request after an early name', () => {
+test('reacts before finalization and ignores revisions of the same name', () => {
   const { voice, instances, commands, clock } = fixture();
   voice.toggle();
   const emit = (final, ...words) => instances[0].onresult({ resultIndex: 0, results: [result(final, ...words)] });
-  emit(false, 'pet', 'Petryk');
+  emit(false, 'pat', 'Patrik');
   assert.deepEqual(commands, []);
-  emit(false, 'Petryk');
+  emit(false, 'Patrik');
   assert.deepEqual(commands, ['silence']);
   clock.advance(3000);
-  emit(false, 'Petryk');
-  emit(false, 'Petryk kapust');
-  assert.deepEqual(commands, ['silence', 'cabbage']);
-  clock.advance(5000);
-  emit(true, 'Petryk Kapusta');
-  assert.deepEqual(commands, ['silence', 'cabbage']);
+  emit(false, 'Patrik, please');
+  emit(true, 'Patrick, please');
+  assert.deepEqual(commands, ['silence']);
 });
 
 test('listens continuously, restarts a dropped session, and tears down once toggled off', () => {
@@ -93,8 +92,8 @@ test('listens continuously, restarts a dropped session, and tears down once togg
   assert.deepEqual(commands, []);
   first.onresult({ resultIndex: 0, results: [result(true, 'Petryk')] });
   assert.equal(voice.status, 'listening');
-  first.onresult({ resultIndex: 0, results: [result(true, 'Kapusta')] });
-  assert.deepEqual(commands, ['silence', 'cabbage']);
+  first.onresult({ resultIndex: 0, results: [result(true, 'Patrik')] });
+  assert.deepEqual(commands, ['silence', 'silence']);
   first.onend();
   assert.equal(first.onresult, null);
   assert.equal(clock.tasks.size, 1);
@@ -105,42 +104,10 @@ test('listens continuously, restarts a dropped session, and tears down once togg
   assert.equal(second.aborted, true);
   assert.equal(second.onresult, null);
   stale({ resultIndex: 0, results: [result(true, 'Petryk')] });
-  assert.deepEqual(commands, ['silence', 'cabbage']);
+  assert.deepEqual(commands, ['silence', 'silence']);
   clock.advance(2000);
   assert.equal(instances.length, 2);
   assert.equal(voice.status, 'off');
-});
-
-test('serves a spoken snack after the shush animation', () => {
-  const clock = fakeClock();
-  const pet = new PetActions({ onPose() {}, onSound() {}, stopSounds() {}, clock });
-  pet.hear('silence');
-  pet.hear('cabbage');
-  assert.equal(pet.pose, 'silence');
-  clock.advance(2260);
-  assert.equal(pet.pose, 'cabbage');
-  clock.advance(4800);
-  assert.equal(pet.pose, 'idle');
-});
-
-test('spoken snacks animate from interim speech and are not repeated on the final result', () => {
-  for (const phrase of ['Kapusta', 'ka poost uh', 'cabbage', 'cab edge']) {
-    const { voice, instances, clock } = fixture();
-    const poses = [];
-    const pet = new PetActions({ onPose: pose => poses.push(pose), onSound() {}, stopSounds() {}, clock });
-    voice.onCommand = command => pet.hear(command);
-    voice.toggle();
-    const [engine] = instances;
-    assert.equal(engine.interimResults, true);
-    engine.onresult({ resultIndex: 0, results: [result(false, phrase)] });
-    assert.equal(pet.pose, 'cabbage', phrase);
-    clock.advance(4800);
-    engine.onresult({ resultIndex: 0, results: [result(false, phrase)] });
-    engine.onresult({ resultIndex: 0, results: [result(true, phrase)] });
-    assert.equal(pet.pose, 'idle');
-    engine.onresult({ resultIndex: 1, results: [result(true, phrase), result(true, phrase)] });
-    assert.deepEqual(poses, ['cabbage', 'idle', 'cabbage']);
-  }
 });
 
 test('handles permission denial, unsupported browsers and insecure hosts', () => {
@@ -201,20 +168,16 @@ test('returns to idle, rejects overlaps, accepts repeats, and cancels pending so
     clock,
   });
   assert.equal(pet.play('silence'), true);
-  assert.equal(pet.play('cabbage'), false);
+  assert.equal(pet.play('silence'), false);
   clock.advance(2260);
   assert.deepEqual(sounds, ['chime', 'shush', 'rustle']);
+  assert.equal(pet.play('cabbage'), false);
   assert.equal(pet.play('silence'), true);
-  clock.advance(2260);
-  assert.equal(pet.play('cabbage'), true);
-  clock.advance(4800);
-  assert.equal(sounds.filter(name => name.startsWith('crunch')).length, 8);
-  assert.equal(pet.play('cabbage'), true);
   pet.reset();
   assert.equal(clock.tasks.size, 0);
   assert.equal(pet.pose, 'idle');
-  assert.equal(stops, 4);
-  assert.deepEqual(poses, ['silence', 'idle', 'silence', 'idle', 'cabbage', 'idle', 'cabbage', 'idle']);
+  assert.equal(stops, 2);
+  assert.deepEqual(poses, ['silence', 'idle', 'silence', 'idle']);
 });
 
 test('reuses one audio context, cleans up nodes, and discards pending playback when muted', async () => {
@@ -258,8 +221,8 @@ test('reuses one audio context, cleans up nodes, and discards pending playback w
   sources[0].onended();
   assert.equal(sources[0].disconnected, true);
   assert.equal(gains[1].disconnected, true);
-  await sound.play('crunch-a');
-  const pending = sound.play('crunch-b');
+  await sound.play('chime');
+  const pending = sound.play('rustle');
   sound.setMuted(true);
   await pending;
   assert.equal(sources[1].stopped, true);
@@ -272,38 +235,6 @@ test('reuses one audio context, cleans up nodes, and discards pending playback w
   assert.equal(contexts[0].state, 'closed');
   assert.equal(gains[0].disconnected, true);
   assert.equal(signal.aborted, true);
-});
-
-test('recognizes Kapusta across syllable splits and lower-ranked final transcripts', () => {
-  for (const phrase of ['kuh poo stuh', 'cah booster', 'ka pooh sta', 'Капуста']) {
-    assert.equal(commandFromResult(result(false, phrase)), 'cabbage', phrase);
-  }
-  assert.equal(commandFromResult(result(true, 'other', 'filler', 'unrelated', 'Kapusta')), 'cabbage');
-  for (const phrase of ['kah poosh ta', 'ka pooz da', 'kuppoosta', 'ca badge', 'kab idge', 'ka baj']) {
-    assert.equal(parseCommand(phrase), 'cabbage', phrase);
-  }
-  for (const phrase of ['Patrik', 'Pet er Rick']) assert.equal(parseCommand(phrase), 'silence', phrase);
-  for (const phrase of ['pasta', 'booster', 'can you post a letter']) {
-    assert.equal(parseCommand(phrase), null, phrase);
-  }
-});
-
-test('learns a missed transcript only after confirmation and uses it on the next visit', () => {
-  const { voice, instances, commands } = fixture();
-  voice.toggle();
-  instances[0].onresult({ resultIndex: 0, results: [result(true, 'Car poster')] });
-  assert.deepEqual(commands, []);
-  assert.equal(voice.unmatchedPhrase, 'Car poster');
-  const learnedSnack = voice.teachKapusta();
-  assert.equal(learnedSnack, 'car poster');
-  assert.equal(voice.unmatchedPhrase, '');
-  assert.equal(commands.at(-1), 'cabbage');
-  const next = fixture({ learnedSnack });
-  next.voice.toggle();
-  next.instances[0].onresult({ resultIndex: 0, results: [result(false, 'CAR POSTER!')] });
-  assert.deepEqual(next.commands, ['cabbage']);
-  next.instances[0].onresult({ resultIndex: 0, results: [result(true, 'car poster')] });
-  assert.deepEqual(next.commands, ['cabbage']);
 });
 
 test('falls back to browser speech when the local recognizer cannot start', () => {

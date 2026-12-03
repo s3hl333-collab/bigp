@@ -1,10 +1,10 @@
-const CACHE = 'project-big-p-v12';
+const CACHE = 'project-big-p-v13';
 const SHELL = [
   './index.html', './app.mjs', './commands.mjs', './pet.mjs', './sound.mjs', './voice.mjs', './local-voice.mjs',
   './styles.css', './manifest.webmanifest',
-  ...['idle.png', 'silence.png', 'cabbage.png', 'blink.webp', 'paw.webp', 'leaf.webp', 'meadow.webp',
-    'cabbage-bite.webp', 'cabbage-last.webp', 'grain.png', 'icon-192.png', 'icon-512.png',
-    'chime.wav', 'crunch-a.wav', 'crunch-b.wav', 'crunch-c.wav', 'shush.wav', 'rustle.wav']
+  ...['idle.png', 'silence.png', 'blink.webp', 'paw.webp', 'meadow.webp',
+    'grain.png', 'icon-192.png', 'icon-512.png',
+    'chime.wav', 'shush.wav', 'rustle.wav']
     .map(name => './assets/' + name),
 ];
 const shellUrls = new Set(SHELL.map(path => new URL(path, self.registration.scope).href));

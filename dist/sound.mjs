@@ -1,4 +1,4 @@
-const clipNames = ['chime', 'rustle', 'shush', 'crunch-a', 'crunch-b', 'crunch-c'];
+const clipNames = ['chime', 'rustle', 'shush'];
 const levels = { chime: .54, rustle: .36, shush: .66 };
 
 export class Soundscape {

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f4e9">
-  <meta name="description" content="Meet Petryk, your little Ukrainian hare. Say his name or give him some kapusta.">
+  <meta name="description" content="Meet Petryk, your little Ukrainian hare. Say “Patrik” to make him shush.">
   <title>Project Big P · Meet Petryk</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icon-192.png" type="image/png">
@@ -50,7 +50,6 @@
       <i class="pollen pollen-three" aria-hidden="true"></i>
       <div class="pet" role="img" aria-label="Petryk, a brown hare with long upright ears">
         <div class="pet-shadow"></div>
-        <img class="offer" src="./assets/leaf.webp" alt="" draggable="false">
         <div class="pose idle">
           <img class="idle-body" src="./assets/idle.png" alt="" draggable="false" fetchpriority="high">
           <img class="idle-ears" src="./assets/idle.png" alt="" draggable="false">
@@ -60,14 +59,6 @@
           <img src="./assets/silence.png" alt="" draggable="false">
         </div>
         <img class="rising-paw" src="./assets/paw.webp" alt="" draggable="false">
-        <div class="pose cabbage">
-          <div class="chew">
-            <img src="./assets/cabbage.png" alt="" draggable="false">
-            <img class="bite bite-one" src="./assets/cabbage-bite.webp" alt="" draggable="false">
-            <img class="bite bite-two" src="./assets/cabbage-last.webp" alt="" draggable="false">
-          </div>
-          <i class="crumb crumb-one"></i><i class="crumb crumb-two"></i>
-        </div>
       </div>
     </section>
 
@@ -79,15 +70,13 @@
         <div class="voice-copy">
           <div role="status" aria-atomic="true">
             <div id="voice-title">Voice is off</div>
-            <div id="voice-hint">Turn on the mic and say “Petryk” or “Kapusta”.</div>
+            <div id="voice-hint">Turn on the mic and say “Patrik”.</div>
           </div>
-          <button type="button" id="teach-snack" hidden></button>
           <a id="voice-tab-link" href="./" target="_blank" rel="noopener" hidden>Open in a browser tab</a>
         </div>
       </div>
       <div class="manual" aria-label="Manual commands">
         <button class="action action-silence" type="button" data-command="silence"><span aria-hidden="true">🤫</span> Silence</button>
-        <button class="action action-cabbage" type="button" data-command="cabbage"><span aria-hidden="true">🥬</span> Kapusta</button>
       </div>
     </section>
   </main>

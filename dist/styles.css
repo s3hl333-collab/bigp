@@ -63,7 +63,6 @@ h1 span { color: #718850; }
 }
 .pose-dot { width: 7px; height: 7px; background: #6f8d50; border-radius: 50%; flex-shrink: 0; }
 [data-pose="silence"] .pose-dot { background: #b37a50; }
-[data-pose="cabbage"] .pose-dot { background: #56832e; }
 .pollen {
   position: absolute; width: 4px; height: 4px; background: #ffffe1; border-radius: 50%;
   opacity: .7; animation: drift 7s ease-in-out infinite alternate; pointer-events: none;
@@ -80,35 +79,17 @@ h1 span { color: #718850; }
   position: absolute; left: 3%; right: 0; height: 5%; bottom: 1.9%; border-radius: 50%;
   background: #40512c72; filter: blur(8px); transform: scaleX(.91);
 }
-.pose, .chew, .pose img, .rising-paw { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pose, .pose img, .rising-paw { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pose { transform-origin: 50% 97%; }
 .idle { animation: breathe 4.8s ease-in-out infinite; }
 .idle-body { clip-path: inset(27% 0 0); }
 .idle-ears { clip-path: inset(0 0 72.9%); transform-origin: 50% 27.05%; animation: ears 10.3s ease-in-out infinite; }
 .blink { animation: blink 7.4s linear infinite; }
-.silence, .cabbage, .rising-paw, .offer, .bite, .crumb { opacity: 0; }
-.offer {
-  position: absolute; width: 36%; left: 9%; top: 45.7%; z-index: 2;
-  transform-origin: 85% 38%; filter: drop-shadow(1px 3px 2px #46451d30);
-}
+.silence, .rising-paw { opacity: 0; }
 .rising-paw { z-index: 3; transform-origin: 34% 60%; }
-.chew { transform-origin: 55% 94%; }
-.crumb {
-  position: absolute; width: 3%; aspect-ratio: 1.4; left: 24%; top: 49%; border-radius: 65% 40%;
-  background: #849650;
-}
-.crumb-two { left: 33%; top: 50%; width: 2%; background: #a5ad60; }
 [data-pose="silence"] .idle { animation: hush-idle 2.26s both; }
 [data-pose="silence"] .silence { animation: shush 2.26s both; }
 [data-pose="silence"] .rising-paw { animation: lift-paw 2.26s both; }
-[data-pose="cabbage"] .idle { animation: snack-idle 4.8s both; }
-[data-pose="cabbage"] .offer { animation: offer 4.8s both; }
-[data-pose="cabbage"] .cabbage { animation: snack 4.8s both; }
-[data-pose="cabbage"] .chew { animation: nibbles .36s .87s 9 ease-in-out; }
-[data-pose="cabbage"] .bite-one { animation: first-bites 4.8s both; }
-[data-pose="cabbage"] .bite-two { animation: last-bites 4.8s both; }
-[data-pose="cabbage"] .crumb-one { animation: crumb .45s 1.3s 6 ease-out; }
-[data-pose="cabbage"] .crumb-two { animation: crumb .45s 1.41s 6 ease-out; }
 
 @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.009, 1.016); } }
 @keyframes ears {
@@ -137,28 +118,6 @@ h1 span { color: #718850; }
   16% { opacity: .77; transform: translate(-2%, 1%) rotate(-4deg); }
   22%, 100% { opacity: 0; transform: none; }
 }
-@keyframes snack-idle {
-  0%, 9% { opacity: 1; }
-  14% { transform: translateX(-2%) rotate(-3deg); }
-  21%, 88% { opacity: 0; }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes offer {
-  0% { opacity: 0; transform: translate(-75%, 76%) scale(.6) rotate(-27deg); }
-  6% { opacity: 1; }
-  16% { opacity: 1; transform: translate(1%, 0) scale(1) rotate(-2deg); }
-  19%, 100% { opacity: 0; transform: translate(8%, -2%) scale(.9); }
-}
-@keyframes snack {
-  0%, 12% { opacity: 0; transform: translateX(-1.7%) rotate(-2.2deg); }
-  20%, 87% { opacity: 1; transform: none; }
-  97%, 100% { opacity: 0; transform: translateX(.7%) rotate(.7deg); }
-}
-@keyframes nibbles { 50% { transform: scale(1.008, .986) rotate(-.4deg); } }
-@keyframes first-bites { 0%, 39% { opacity: 0; } 41%, 100% { opacity: 1; } }
-@keyframes last-bites { 0%, 64% { opacity: 0; } 66%, 100% { opacity: 1; } }
-@keyframes crumb { 0% { opacity: .9; } 100% { opacity: 0; transform: translate(-230%, 370%) rotate(60deg); } }
-
 .control-deck {
   margin-top: 15px; display: flex; justify-content: space-between; align-items: center; gap: 14px;
   border: 1px solid #e7e1cf; background: #fdfaf1; border-radius: 24px; padding: 13px 14px;
@@ -178,11 +137,6 @@ h1 span { color: #718850; }
 #voice-title { color: #343729; font-size: .91rem; font-weight: 750; line-height: 1.25; }
 #voice-hint { margin-top: 3px; color: var(--muted); font-size: .82rem; line-height: 1.36; }
 #voice-tab-link { color: #3c583a; font-size: .875rem; }
-#teach-snack {
-  margin-top: 4px; padding: 3px 0; border: 0; color: var(--moss); background: transparent;
-  font-size: .875rem; font-weight: 600; text-align: left; text-decoration: underline;
-  overflow-wrap: anywhere;
-}
 .manual { display: flex; gap: 8px; align-items: center; }
 .action {
   display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 46px; padding: 0 17px;
@@ -191,9 +145,7 @@ h1 span { color: #718850; }
   transition: background .18s, border .18s, transform .18s, opacity .18s;
 }
 .action span { font-family: "Segoe UI Emoji", "Apple Color Emoji", emoji; font-size: 1.08rem; line-height: 1; }
-.action-cabbage { background: #e6edcf; color: #3b5332; }
 .action:not([aria-disabled="true"]):hover { background: #efe0c3; border-color: #e1cba5; transform: translateY(-1px); }
-.action-cabbage:not([aria-disabled="true"]):hover { background: #dce8c0; border-color: #c2d2a5; }
 .action:not([aria-disabled="true"]):active { transform: translateY(1px); }
 .action[aria-disabled="true"] { opacity: .57; cursor: default; }
 .action.is-active { opacity: 1; border-color: currentColor; }
@@ -215,7 +167,7 @@ h1 span { color: #718850; }
 }
 @media (max-width: 510px) {
   .control-deck { align-items: stretch; flex-direction: column; }
-  .manual { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .manual { display: grid; width: 100%; }
   .action { min-height: 44px; }
   .voice { gap: 10px; }
   .mic-button { width: 44px; height: 44px; }
@@ -228,10 +180,9 @@ h1 span { color: #718850; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
-  .pollen, .idle, .idle-ears, .blink, .crumb, .rising-paw, .chew { animation: none !important; }
-  [data-pose="silence"] .idle, [data-pose="cabbage"] .idle { opacity: 0; }
-  [data-pose="silence"] .silence, [data-pose="cabbage"] .cabbage { animation: none; opacity: 1; }
-  [data-pose="cabbage"] .offer { animation: none; }
+  .pollen, .idle, .idle-ears, .blink, .rising-paw { animation: none !important; }
+  [data-pose="silence"] .idle { opacity: 0; }
+  [data-pose="silence"] .silence { animation: none; opacity: 1; }
 }
 
 
